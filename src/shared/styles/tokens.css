@@ -1,0 +1,112 @@
+/* Figma Foundations 변수와 같은 이름과 값 */
+:root {
+  /* 원시 색. 화면 코드에서는 아래 의미값만 쓴다 */
+  --gray-0: #ffffff;
+  --gray-50: #f6f8f8;
+  --gray-100: #eef2f1;
+  --gray-200: #dde4e2;
+  --gray-300: #c7d0cd;
+  --gray-400: #a3aeaa;
+  --gray-500: #7f8a86;
+  --gray-600: #5c6763;
+  --gray-700: #414b48;
+  --gray-800: #2a3230;
+  --gray-900: #161c1b;
+  --teal-50: #eef7f5;
+  --teal-100: #e3f2ef;
+  --teal-200: #bfe0d9;
+  --teal-300: #7cc2b5;
+  --teal-500: #0d7a69;
+  --teal-600: #0a6356;
+  --teal-700: #084c42;
+  --green-50: #eaf5ee;
+  --green-300: #7cc596;
+  --green-600: #1f7a3d;
+  --amber-50: #fdf1e3;
+  --amber-300: #e8a85c;
+  --amber-600: #9a5200;
+  --red-50: #fcecea;
+  --red-300: #f08f84;
+  --red-600: #c42b1c;
+
+  /* bg */
+  --color-bg-canvas: var(--gray-0);
+  --color-bg-subtle: var(--gray-50);
+  --color-bg-muted: var(--gray-100);
+  --color-bg-pressed: var(--gray-200);
+  --color-bg-inverse: var(--gray-900);
+  --color-bg-brand: var(--teal-500);
+  --color-bg-brand-hover: var(--teal-600);
+  --color-bg-brand-pressed: var(--teal-700);
+  --color-bg-brand-subtle: var(--teal-100);
+  --color-bg-success-subtle: var(--green-50);
+  --color-bg-warning-subtle: var(--amber-50);
+  --color-bg-error-subtle: var(--red-50);
+  --color-bg-scrim: #161c1b7a;
+
+  /* text */
+  --color-text-primary: var(--gray-900);
+  --color-text-secondary: var(--gray-600);
+  --color-text-tertiary: var(--gray-500);
+  --color-text-disabled: var(--gray-400);
+  --color-text-inverse: var(--gray-0);
+  --color-text-on-brand: var(--gray-0);
+  --color-text-brand: var(--teal-500);
+  --color-text-brand-strong: var(--teal-600);
+  --color-text-success: var(--green-600);
+  --color-text-warning: var(--amber-600);
+  --color-text-error: var(--red-600);
+
+  /* border */
+  --color-border-default: var(--gray-200);
+  --color-border-strong: var(--gray-500);
+  --color-border-focus: var(--teal-500);
+  --color-border-brand: var(--teal-500);
+  --color-border-error: var(--red-600);
+
+  /* icon */
+  --color-icon-primary: var(--gray-700);
+  --color-icon-secondary: var(--gray-500);
+  --color-icon-brand: var(--teal-500);
+  --color-icon-on-brand: var(--gray-0);
+  --color-icon-success: var(--green-600);
+  --color-icon-warning: var(--amber-600);
+  --color-icon-error: var(--red-600);
+
+  /* 간격 */
+  --space-0: 0px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-80: 80px;
+  --space-120: 120px;
+
+  /* 반경 */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* 크기 */
+  --size-touch-min: 44px;
+  --size-icon-sm: 16px;
+  --size-icon-md: 20px;
+  --size-icon-lg: 24px;
+  --size-content-max: 720px;
+  --size-border: 1px;
+
+  /* 그림자 */
+  --shadow-elevation-1: 0 2px 8px #161c1b14;
+  --shadow-elevation-2: 0 2px 6px #161c1b0f, 0 12px 32px #161c1b1f;
+  --shadow-focus-ring: 0 0 0 2px var(--gray-0), 0 0 0 4px var(--teal-500);
+
+  /* 글꼴 */
+  --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
+  --font-mono: 'Nanum Gothic Coding', 'NanumGothicCoding', ui-monospace, monospace;
+}
