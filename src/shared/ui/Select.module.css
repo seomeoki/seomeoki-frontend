@@ -1,0 +1,80 @@
+.wrap {
+  position: relative;
+  display: flex;
+}
+
+.select {
+  appearance: none;
+  padding-right: var(--space-40);
+  cursor: pointer;
+}
+
+.select:has(option[value='']:checked) {
+  color: var(--color-text-secondary);
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-12);
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  transform: translateY(-50%);
+  color: var(--color-icon-primary);
+  pointer-events: none;
+}
+
+.select:disabled + .chevron {
+  color: var(--color-text-disabled);
+}
+
+/* 지원하는 브라우저에서는 펼친 목록도 Figma 모양으로 그린다 */
+@supports (appearance: base-select) {
+  .select,
+  .select::picker(select) {
+    appearance: base-select;
+  }
+
+  .select::picker-icon {
+    display: none;
+  }
+
+  .select::picker(select) {
+    margin-top: var(--space-8);
+    padding: var(--space-4) 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--color-bg-canvas);
+    box-shadow: var(--shadow-elevation-1);
+  }
+
+  .select option {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-touch-min);
+    padding: 0 var(--space-16);
+    font: 400 17px/28px var(--font-sans);
+    color: var(--color-text-primary);
+  }
+
+  .select option:hover,
+  .select option:focus-visible {
+    outline: none;
+    box-shadow: none;
+    background: var(--color-bg-subtle);
+  }
+
+  .select option:checked {
+    color: var(--color-text-brand-strong);
+  }
+
+  .select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--color-icon-brand);
+  }
+
+  .select option[value=''] {
+    display: none;
+  }
+}

@@ -1,0 +1,20 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-sm);
+  font: 500 13px/16px var(--font-sans);
+  white-space: nowrap;
+}
+
+.tag svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.topic { background: var(--color-bg-brand-subtle); color: var(--color-text-brand-strong); }
+.neutral { background: var(--color-bg-muted); color: var(--color-text-primary); }
+.success { background: var(--color-bg-success-subtle); color: var(--color-text-success); }
+.warning { background: var(--color-bg-warning-subtle); color: var(--color-text-warning); }
+.error { background: var(--color-bg-error-subtle); color: var(--color-text-error); }

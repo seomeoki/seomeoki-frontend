@@ -1,0 +1,106 @@
+.row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--size-touch-min);
+  padding-right: var(--space-4);
+  border-radius: var(--radius-sm);
+  font: 400 15px/24px var(--font-sans);
+  letter-spacing: -0.001em;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--color-bg-subtle);
+}
+
+.row:has(input:disabled) {
+  cursor: not-allowed;
+  background: transparent;
+  color: var(--color-text-disabled);
+}
+
+.boxWrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.input {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: var(--size-border) solid var(--color-border-strong);
+  background: var(--color-bg-canvas);
+  cursor: inherit;
+}
+
+.row:hover .input:not(:disabled) {
+  border-color: var(--color-border-brand);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--color-border-error);
+}
+
+.input:disabled {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-muted);
+}
+
+.checkbox {
+  border-radius: var(--radius-sm);
+}
+
+.checkbox:checked {
+  border-color: var(--color-border-brand);
+  background: var(--color-bg-brand);
+}
+
+.checkbox:checked[aria-invalid='true'] {
+  border-color: var(--color-border-error);
+}
+
+.checkbox:checked:disabled {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-muted);
+}
+
+.mark {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-icon-on-brand);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.checkbox:checked + .mark {
+  visibility: visible;
+}
+
+.checkbox:checked:disabled + .mark {
+  color: var(--color-icon-secondary);
+}
+
+.radio {
+  border-radius: 50%;
+}
+
+.radio:checked {
+  border-color: var(--color-border-brand);
+  background: radial-gradient(circle, var(--color-bg-brand) 0 4.5px, var(--color-bg-canvas) 5px);
+}
+
+.radio:checked[aria-invalid='true'] {
+  border-color: var(--color-border-error);
+}
+
+.radio:checked:disabled {
+  border-color: var(--color-border-default);
+  background: radial-gradient(circle, var(--color-text-disabled) 0 4.5px, var(--color-bg-muted) 5px);
+}
