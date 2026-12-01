@@ -1,0 +1,17 @@
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.description {
+  color: var(--color-text-secondary);
+}
+
+.note {
+  margin-top: var(--space-16);
+  padding: var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
