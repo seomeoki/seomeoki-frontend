@@ -20,6 +20,7 @@ export type PostForm = {
   type: PostType
   title: string
   body: string
+  attempts?: string
   topicId: number | null
   tools: ToolRow[]
   tags: string[]
@@ -38,13 +39,37 @@ export function emptyForm(type: PostType): PostForm {
   return { type, title: '', body: '', topicId: null, tools: type === 'RECIPE' || type === 'QUESTION' ? [{ toolId: null, modelName: '' }] : [], tags: [], imageUrls: [], usedRecipeId: null, recipe: emptyRecipe() }
 }
 
+const attemptsHeading = '\n\n## 해 본 것\n\n'
+
+export function postBody(form: PostForm) {
+  const attempts = form.attempts?.trim()
+  return form.type === 'QUESTION' && attempts ? form.body.trimEnd() + attemptsHeading + attempts : form.body
+}
+
+function questionParts(body: string) {
+  if (!body.includes(attemptsHeading)) return { body }
+  let fence = ''
+  const lines = body.split('\n')
+  for (const [index, line] of lines.entries()) {
+    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+    if (match) {
+      if (!fence) fence = match[1]
+      else if (match[1].startsWith(fence) && !match[2].trim()) fence = ''
+    }
+    if (fence || line !== '## 해 본 것' || lines[index - 1] !== '' || lines[index + 1] !== '') continue
+    const attempts = lines.slice(index + 2).join('\n')
+    if (attempts.trim()) return { body: lines.slice(0, index - 1).join('\n'), attempts }
+  }
+  return { body }
+}
+
 // 수정 화면은 상세 응답으로 양식을 채운다
 export function fromPost(post: PostDetail): PostForm {
   const r = post.recipe
   return {
     type: post.type,
     title: post.title ?? '',
-    body: post.body,
+    ...(post.type === 'QUESTION' ? questionParts(post.body) : { body: post.body }),
     topicId: post.topicId,
     tools: post.tools.map((t) => ({ toolId: t.id, modelName: t.modelName ?? '' })),
     tags: post.tags,
@@ -68,7 +93,7 @@ export function toRequest(form: PostForm, editing: boolean, devTopic: boolean, c
   return {
     type: editing ? undefined : form.type,
     title: opt(form.title),
-    body: opt(form.body) ?? (recipe || editing ? undefined : ''),
+    body: opt(postBody(form)) ?? (recipe || editing ? undefined : ''),
     topicId: form.topicId ?? undefined,
     tools: form.tools.filter((t) => t.toolId !== null).map((t) => ({ toolId: t.toolId, modelName: opt(t.modelName) })),
     tags: form.tags,
@@ -95,6 +120,7 @@ export function validate(form: PostForm): FormErrors {
   if ((t === 'RECIPE' || t === 'QUESTION') && !form.title.trim()) e.title = '제목을 적어 주세요'
   if (form.title.length > LIMITS.title) e.title = `제목은 ${LIMITS.title}자까지 적을 수 있어요`
   if (t !== 'RECIPE' && !form.body.trim()) e.body = t === 'QUESTION' ? '무엇이 막혔는지 적어 주세요' : '내용을 적어 주세요'
+  if (t === 'QUESTION' && postBody(form).trim().length > LIMITS.body) e.attempts = '두 입력을 합친 본문이 20,000자를 넘어요. 내용을 줄여 주세요'
   if (t === 'RECIPE') {
     if (!r.summary.trim()) e.summary = '한 줄 소개를 적어 주세요'
     if (!r.difficulty) e.difficulty = '난이도를 골라 주세요'
@@ -109,7 +135,7 @@ export function validate(form: PostForm): FormErrors {
 }
 
 // 화면 위에서 아래 순서. 첫 오류로 포커스를 옮길 때 쓴다
-export const FIELD_ORDER = ['title', 'summary', 'images', 'body', 'topic', 'tools', 'difficulty', 'prompt', 'resultText', 'resultLink']
+export const FIELD_ORDER = ['title', 'summary', 'images', 'body', 'attempts', 'topic', 'tools', 'difficulty', 'prompt', 'resultText', 'resultLink']
 
 // 서버 오류의 입력 이름을 양식 칸으로 바꾼다
 export function serverField(field: string) {
@@ -123,6 +149,7 @@ export function serverField(field: string) {
 }
 
 export const fieldLabel: Record<string, string> = {
+  attempts: '해 본 것',
   title: '제목', body: '본문', summary: '한 줄 소개', prerequisites: '준비물', prompt: '프롬프트', steps: '진행 단계', resultText: '결과 글', troubleshooting: '잘 안될 때',
 }
 
@@ -131,6 +158,7 @@ const SECRET = /(sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30
 
 export function findSecrets(form: PostForm) {
   const fields: [string, string][] = [['title', form.title], ['body', form.body]]
+  if (form.type === 'QUESTION' && form.attempts) fields.push(['attempts', form.attempts])
   if (form.type === 'RECIPE') {
     const r = form.recipe
     fields.push(['summary', r.summary], ['prerequisites', r.prerequisites], ['prompt', r.prompt], ['resultText', r.resultText], ['troubleshooting', r.troubleshooting])
@@ -188,5 +216,5 @@ export function latestDraft(types: PostType[]) {
 
 export function isBlank(form: PostForm) {
   const r = form.recipe
-  return !form.title.trim() && !form.body.trim() && form.tags.length === 0 && form.imageUrls.length === 0 && !r.summary.trim() && !r.prompt.trim() && !r.resultText.trim()
+  return !form.title.trim() && !postBody(form).trim() && form.tags.length === 0 && form.imageUrls.length === 0 && !r.summary.trim() && !r.prompt.trim() && !r.resultText.trim()
 }
