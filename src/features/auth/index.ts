@@ -1,4 +1,4 @@
-export { fetchMe, meQueryKey, unreadCountQueryKey, useMe, useUnreadCount, type Me } from './api'
+export { fetchMe, logout, meQueryKey, unreadCountQueryKey, useMe, useUnreadCount, type Me } from './api'
 export { LoginModal } from './LoginModal'
 export { LoginPanel } from './LoginPanel'
 export { LoginRequired } from './LoginRequired'
