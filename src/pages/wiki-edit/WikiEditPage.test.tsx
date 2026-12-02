@@ -120,6 +120,16 @@ describe('위키 편집', () => {
 })
 
 describe('위키 새 문서', () => {
+  it('제목이 예약 주소와 겹치면 서버가 알려준 기존 문서로 연결한다', async () => {
+    setup({ save: () => json(409, { code: 'WIKI_SLUG_TAKEN', message: '중복', slug: 'new-2' }) })
+    renderRoutes(routes, '/wiki/new')
+    await userEvent.click(await screen.findByRole('button', { name: '용어' }))
+    await userEvent.type(screen.getByLabelText('문서 제목'), 'New')
+    await userEvent.type(screen.getByRole('textbox', { name: '본문' }), '용어 설명')
+    await userEvent.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByRole('link', { name: '이 문서 고치기' })).toHaveAttribute('href', '/wiki/new-2/edit')
+  })
+
   it('종류와 제목을 검사하고 같은 제목이면 그 문서로 가는 길을 보여 준다', async () => {
     setup({ save: () => json(409, { code: 'WIKI_SLUG_TAKEN', message: '중복' }) })
     renderRoutes(routes, '/wiki/new')
