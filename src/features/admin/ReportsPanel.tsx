@@ -98,7 +98,9 @@ function HandleReport({ report, onClose }: { report: Report; onClose: () => void
     setSending(true)
     try {
       await handleReport(report.id, action, reason.trim())
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] })
+      await queryClient.invalidateQueries({ queryKey: ['admin'] })
+      await queryClient.invalidateQueries({ queryKey: ['posts'] })
+      if (report.targetType === 'POST') await queryClient.invalidateQueries({ queryKey: ['post', report.targetId] })
       toast({ kind: 'success', message: `${actionLabel[action]} 처리했어요` })
       onClose()
     } catch (e) {

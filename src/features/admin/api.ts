@@ -83,18 +83,29 @@ export function updateTaxonomy(kind: TaxonomyKind, id: number, change: { name?: 
   return api<AdminTaxonomyItem>(`/admin/${kind}/${id}`, { method: 'PATCH', body: change })
 }
 
-// 회원이 보낸 도구 추가 요청. 백엔드 응답 형식이 아직 없어 배열과 커서 목록을 모두 받는다
-export type ToolRequest = { id: number; name: string; requesterNickname?: string | null; createdAt?: string }
+type HiddenPost = { id: number; title: string | null; excerpt: string; hiddenReason: string | null; authorNickname: string | null; hiddenAt: string | null }
+type RestrictedUser = { id: number; nickname: string | null; restrictedReason: string | null; restrictedAt: string | null }
+type ToolRequest = { id: number; name: string; requesterNickname: string | null; createdAt: string }
+
+function useAdminPages<T>(path: string) {
+  return useInfiniteQuery({
+    queryKey: ['admin', path],
+    queryFn: ({ pageParam, signal }) => api<CursorPage<T>>(`/admin/${path}`, { query: { cursor: pageParam, size: 20 }, signal }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  })
+}
+
+export function useHiddenPosts() {
+  return useAdminPages<HiddenPost>('posts/hidden')
+}
+
+export function useRestrictedUsers() {
+  return useAdminPages<RestrictedUser>('users/restricted')
+}
 
 export function useToolRequests() {
-  return useQuery({
-    queryKey: ['admin', 'tool-requests'],
-    queryFn: async ({ signal }) => {
-      const data = await api<ToolRequest[] | CursorPage<ToolRequest>>('/admin/tool-requests', { signal })
-      return Array.isArray(data) ? data : data.items
-    },
-    retry: false,
-  })
+  return useAdminPages<ToolRequest>('tool-requests')
 }
 
 export type EmptySearch = { query: string; count: number; lastSearchedAt: string }

@@ -5,8 +5,8 @@ import { Link } from 'react-router'
 import { useProfile } from '../user'
 import { editorName, useWikiDoc, useWikiRecent, wikiPath, type Revision } from '../wiki/api'
 import { ApiError } from '../../shared/api'
-import { Button, ConfirmModal, InfiniteList, Input, Select, Tag, Textarea, useToast } from '../../shared/ui'
-import { REASON_MAX, createTaxonomy, lockWiki, restrictUser, updateTaxonomy, useAdminTaxonomy, useEmptySearches, useToolRequests, type AdminTaxonomyItem, type TaxonomyKind } from './api'
+import { Button, ConfirmModal, InfiniteList, Input, Modal, Select, Tag, Textarea, useToast } from '../../shared/ui'
+import { REASON_MAX, createTaxonomy, lockWiki, restrictUser, updateTaxonomy, useAdminTaxonomy, useEmptySearches, useRestrictedUsers, useToolRequests, type AdminTaxonomyItem, type TaxonomyKind } from './api'
 import styles from './Admin.module.css'
 
 const stamp = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -18,22 +18,25 @@ export function UsersPanel() {
   const [text, setText] = useState('')
   const [nickname, setNickname] = useState('')
   const profile = useProfile(nickname)
+  const restricted = useRestrictedUsers()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string>()
-  const [pending, setPending] = useState<'restrict' | 'release' | null>(null)
+  const [pending, setPending] = useState<{ id: number; name: string; restrict: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function run() {
-    if (!profile.data || !pending) return
+    if (!pending) return
     setBusy(true)
     try {
-      await restrictUser(profile.data.id, pending === 'restrict', reason.trim())
-      await queryClient.invalidateQueries({ queryKey: ['profile', nickname] })
-      toast({ kind: 'success', message: pending === 'restrict' ? `${nickname}님의 계정을 제한했어요` : `${nickname}님의 제한을 풀었어요` })
+      await restrictUser(pending.id, pending.restrict, pending.restrict ? reason.trim() : undefined)
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'users/restricted'] })
+      toast({ kind: 'success', message: pending.restrict ? `${pending.name}님의 계정을 제한했어요` : `${pending.name}님의 제한을 풀었어요` })
       setReason('')
     } catch (e) {
       const code = e instanceof ApiError ? e.code : ''
-      setError(code === 'CANNOT_RESTRICT_ADMIN' ? '운영자 계정은 제한할 수 없어요' : code === 'USER_NOT_FOUND' ? '찾을 수 없는 회원이에요' : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요')
+      const message = code === 'CANNOT_RESTRICT_ADMIN' ? '운영자 계정은 제한할 수 없어요' : code === 'USER_NOT_FOUND' ? '찾을 수 없는 회원이에요' : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요'
+      if (pending.restrict) setError(message)
+      else toast({ kind: 'error', message })
     } finally {
       setBusy(false)
       setPending(null)
@@ -44,7 +47,7 @@ export function UsersPanel() {
     <section className={styles.panel} aria-labelledby="admin-title">
       <h1 id="admin-title" className="text-title-2">계정 제한</h1>
       <p className={styles.lead}>제한된 회원은 글, 댓글, 위키를 쓸 수 없고 읽기만 할 수 있어요. 제한 사유는 회원에게 알림으로 전달돼요. 운영자 계정은 제한할 수 없어요.</p>
-      <form className={styles.form} onSubmit={(e) => { e.preventDefault(); setError(undefined); setNickname(text.trim()) }}>
+      <form className={styles.form} onSubmit={(e) => { e.preventDefault(); setError(undefined); setReason(''); if (nickname === text.trim()) void profile.refetch(); else setNickname(text.trim()) }}>
         <Input label="닉네임" value={text} onChange={(e) => setText(e.target.value)} maxLength={20} />
         <Button type="submit" variant="secondary" disabled={!text.trim()}>회원 찾기</Button>
       </form>
@@ -57,19 +60,40 @@ export function UsersPanel() {
                   <p><Link to={`/users/${encodeURIComponent(profile.data.nickname)}`} className="text-body-2-strong">{profile.data.nickname}</Link></p>
                   <Textarea label="제한 사유" value={reason} onChange={(e) => { setReason(e.target.value); setError(undefined) }} maxLength={REASON_MAX} showCounter rows={2} error={error} />
                   <div className={styles.actions}>
-                    <Button variant="secondary" onClick={() => (reason.trim() ? setPending('restrict') : setError('제한 사유를 적어 주세요'))}>계정 제한하기</Button>
-                    <Button variant="secondary" onClick={() => setPending('release')}>제한 풀기</Button>
+                    <Button variant="secondary" onClick={() => (reason.trim() ? setPending({ id: profile.data.id, name: profile.data.nickname, restrict: true }) : setError('제한 사유를 적어 주세요'))}>계정 제한하기</Button>
                   </div>
                 </>
               )}
         </div>
       )}
+      <h2 className="text-headline">제한된 계정</h2>
+      <InfiniteList
+        query={restricted}
+        noun="제한된 계정"
+        empty={<p className={styles.muted}>제한된 계정이 없어요</p>}
+        renderItem={(item) => {
+          const name = item.nickname || `회원 ${item.id}`
+          return (
+            <li key={item.id} className={styles.row}>
+              <div className={styles.cellMain}>
+                <span className="text-body-2-strong">{name}</span>
+                {item.restrictedReason && <span className={styles.muted}>사유 {item.restrictedReason}</span>}
+              </div>
+              <div className={styles.actions}>
+                {item.restrictedAt && <span className={styles.muted}>제한한 날 {new Date(item.restrictedAt).toLocaleDateString('ko-KR')}</span>}
+                <Tag kind="error" icon={<TriangleAlert aria-hidden size={14} />}>제한 중</Tag>
+                <Button variant="secondary" onClick={() => setPending({ id: item.id, name, restrict: false })}>제한 풀기</Button>
+              </div>
+            </li>
+          )
+        }}
+      />
       <ConfirmModal
         open={pending !== null}
-        kind={pending === 'restrict' ? 'destructive' : 'default'}
-        title={pending === 'restrict' ? `${nickname}님의 계정을 제한할까요?` : `${nickname}님의 제한을 풀까요?`}
-        body={pending === 'restrict' ? '쓰기가 막히고 회원에게 사유가 전달돼요. 나중에 풀 수 있어요' : '다시 글과 댓글, 위키를 쓸 수 있게 돼요'}
-        confirmLabel={pending === 'restrict' ? '제한하기' : '제한 풀기'}
+        kind={pending?.restrict ? 'destructive' : 'default'}
+        title={pending?.restrict ? `${pending?.name}님의 계정을 제한할까요?` : `${pending?.name}님의 제한을 풀까요?`}
+        body={pending?.restrict ? '쓰기가 막히고 회원에게 사유가 전달돼요. 나중에 풀 수 있어요' : '다시 글과 댓글, 위키를 쓸 수 있게 돼요'}
+        confirmLabel={pending?.restrict ? '제한하기' : '제한 풀기'}
         loading={busy}
         onConfirm={run}
         onCancel={() => setPending(null)}
@@ -189,32 +213,23 @@ function TaxonomyRow({ item, onChange, onTurnOff }: { item: AdminTaxonomyItem; o
   )
 }
 
-// 회원이 글쓰기에서 보낸 도구 추가 요청. 서버 API가 아직 없으면 그렇게 알린다
+// 회원이 글쓰기에서 보낸 도구 추가 요청
 function ToolRequests() {
   const requests = useToolRequests()
   return (
     <section className={styles.card} aria-labelledby="tool-requests">
       <h2 id="tool-requests" className="text-headline">도구 추가 요청</h2>
-      {requests.isPending ? <p className={styles.muted} role="status">불러오는 중이에요</p>
-        : requests.isError ? (
-          <div className={styles.notice} role="alert">
-            <TriangleAlert aria-hidden />
-            <div>
-              <p>도구 추가 요청을 불러오지 못했어요</p>
-              <Button variant="ghost" onClick={() => requests.refetch()}>다시 시도</Button>
-            </div>
-          </div>
-        ) : requests.data.length === 0 ? <p className={styles.muted}>받은 요청이 없어요</p>
-          : (
-            <ul className={styles.list}>
-              {requests.data.map((r) => (
-                <li key={r.id} className={styles.row}>
-                  <span className="text-body-2-strong">{r.name}</span>
-                  <span className={styles.muted}>{[r.requesterNickname, r.createdAt && stamp.format(new Date(r.createdAt))].filter(Boolean).join(', ')}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+      <InfiniteList
+        query={requests}
+        noun="도구 추가 요청"
+        empty={<p className={styles.muted}>받은 요청이 없어요</p>}
+        renderItem={(r) => (
+          <li key={r.id} className={styles.row}>
+            <span className="text-body-2-strong">{r.name}</span>
+            <span className={styles.muted}>{[r.requesterNickname, stamp.format(new Date(r.createdAt))].filter(Boolean).join(', ')}</span>
+          </li>
+        )}
+      />
     </section>
   )
 }
@@ -254,7 +269,13 @@ function LockDialog({ slug, onClose }: { slug: string; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
-  if (!doc.data) return null
+  if (!doc.data) {
+    return (
+      <Modal open title="문서 잠금" onClose={onClose} actions={<Button variant="secondary" data-autofocus onClick={onClose}>닫기</Button>}>
+        {doc.isError ? <div role="alert"><p>문서를 불러오지 못했어요</p><Button variant="ghost" onClick={() => doc.refetch()}>다시 시도</Button></div> : <p role="status">문서를 불러오는 중이에요</p>}
+      </Modal>
+    )
+  }
   const locked = doc.data.locked
   return (
     <ConfirmModal

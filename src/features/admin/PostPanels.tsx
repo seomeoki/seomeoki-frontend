@@ -6,8 +6,8 @@ import { usePostList } from '../post'
 import type { PostDetail } from '../post/detail'
 import { postTypeLabel } from '../post/types'
 import { api, ApiError } from '../../shared/api'
-import { Button, ConfirmModal, Input, Textarea, useToast } from '../../shared/ui'
-import { REASON_MAX, updatePost, useReports } from './api'
+import { Button, ConfirmModal, InfiniteList, Input, Tag, Textarea, useToast } from '../../shared/ui'
+import { REASON_MAX, updatePost, useHiddenPosts } from './api'
 import styles from './Admin.module.css'
 
 const PIN_MAX = 3
@@ -25,11 +25,11 @@ function usePostById(id: number | null) {
 
 type Pending = { title: string; body: string; label: string; run: () => Promise<void> } | null
 
-// 숨긴 글. 목록 API가 없어 숨김으로 처리한 신고와 글 번호로 찾은 글에서 조치한다
+// 글 번호로 직접 조치하고 현재 숨긴 글을 조회한다
 export function HiddenPostsPanel() {
   const queryClient = useQueryClient()
   const toast = useToast()
-  const resolved = useReports('RESOLVED')
+  const hidden = useHiddenPosts()
   const [idText, setIdText] = useState('')
   const [postId, setPostId] = useState<number | null>(null)
   const post = usePostById(postId)
@@ -37,14 +37,13 @@ export function HiddenPostsPanel() {
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState<Pending>(null)
   const [busy, setBusy] = useState(false)
-  const hidden = (resolved.data?.pages.flatMap((p) => p.items) ?? []).filter((r) => r.targetType === 'POST' && r.action === 'HIDE')
-
   async function act(run: () => Promise<void>, done: string) {
     setBusy(true)
     try {
       await run()
       await queryClient.invalidateQueries({ queryKey: ['admin'] })
       await queryClient.invalidateQueries({ queryKey: ['posts'] })
+      await queryClient.invalidateQueries({ queryKey: ['post'] })
       toast({ kind: 'success', message: done })
       setReason('')
     } catch (e) {
@@ -68,9 +67,9 @@ export function HiddenPostsPanel() {
       <h1 id="admin-title" className="text-title-2">숨긴 글</h1>
       <p className={styles.lead}>신고 없이도 글을 숨기거나 삭제할 수 있어요. 숨긴 글은 작성자와 운영자에게만 보이고 되살릴 수 있어요.</p>
 
-      <form className={styles.form} onSubmit={(e) => { e.preventDefault(); const n = Number(idText); if (Number.isInteger(n) && n > 0) setPostId(n) }}>
+      <form className={styles.form} onSubmit={(e) => { e.preventDefault(); const n = Number(idText); if (Number.isSafeInteger(n) && n > 0) { setError(undefined); setReason(''); if (postId === n) void post.refetch(); else setPostId(n) } }}>
         <Input label="글 번호" inputMode="numeric" value={idText} onChange={(e) => setIdText(e.target.value.replace(/\D/g, ''))} helper="글 주소의 /posts/ 뒤 숫자" />
-        <Button type="submit" variant="secondary">글 찾기</Button>
+        <Button type="submit" variant="secondary" disabled={!idText}>글 찾기</Button>
       </form>
 
       {postId !== null && (
@@ -81,7 +80,7 @@ export function HiddenPostsPanel() {
                 <>
                   <p><Link to={`/posts/${post.data.id}`} className="text-body-2-strong">{post.data.title ?? `${post.data.author.nickname ?? '회원'}님의 ${postTypeLabel[post.data.type]}`}</Link></p>
                   <p className={styles.muted}>{status === 'HIDDEN' ? `숨긴 글${post.data.hiddenReason ? `, ${post.data.hiddenReason}` : ''}` : '게시 중'}</p>
-                  {status !== 'HIDDEN' && <Textarea label="숨기거나 삭제하는 사유" value={reason} onChange={(e) => { setReason(e.target.value); setError(undefined) }} maxLength={REASON_MAX} showCounter rows={2} error={error} />}
+                  <Textarea label={status === 'HIDDEN' ? '삭제하는 사유' : '숨기거나 삭제하는 사유'} value={reason} onChange={(e) => { setReason(e.target.value); setError(undefined) }} maxLength={REASON_MAX} showCounter rows={2} error={error} />
                   <div className={styles.actions}>
                     {status === 'HIDDEN' ? (
                       <Button variant="secondary" onClick={() => setPending({ title: '이 글을 되살릴까요?', body: '다시 모든 사람에게 보여요', label: '되살리기', run: () => updatePost(post.data.id, { status: 'PUBLISHED' }) })}>되살리기</Button>
@@ -95,21 +94,25 @@ export function HiddenPostsPanel() {
         </div>
       )}
 
-      <h2 className="text-headline">신고로 숨긴 기록</h2>
-      <p className={styles.muted}>신고 처리에서 숨긴 글이에요. 되살린 글도 기록에 남아요.</p>
-      {resolved.isPending ? <p className={styles.muted} role="status">불러오는 중이에요</p>
-        : resolved.isError ? <p className={styles.error} role="alert">숨긴 글을 불러오지 못했어요</p>
-          : hidden.length === 0 ? <p className={styles.muted}>신고로 숨긴 글이 없어요</p>
-            : (
-              <ul className={styles.list}>
-                {hidden.map((r) => (
-                  <li key={r.id} className={styles.row}>
-                    <span><Link to={`/posts/${r.targetId}`}>{r.targetTitle ?? `글 ${r.targetId}`}</Link><span className={styles.muted}> {r.actionReason}</span></span>
-                    <Button variant="secondary" onClick={() => setPending({ title: '이 글을 되살릴까요?', body: '다시 모든 사람에게 보여요', label: '되살리기', run: () => updatePost(r.targetId, { status: 'PUBLISHED' }) })}>되살리기</Button>
-                  </li>
-                ))}
-              </ul>
-            )}
+      <h2 className="text-headline">현재 숨긴 글</h2>
+      <InfiniteList
+        query={hidden}
+        noun="숨긴 글"
+        empty={<p className={styles.muted}>숨긴 글이 없어요</p>}
+        renderItem={(item) => (
+          <li key={item.id} className={styles.row}>
+            <div className={styles.cellMain}>
+              <span className="text-body-2-strong">{item.title || item.excerpt || `글 ${item.id}`}</span>
+              <span className={styles.muted}>{[item.authorNickname, item.hiddenAt && `숨긴 날 ${new Date(item.hiddenAt).toLocaleDateString('ko-KR')}`, item.hiddenReason && `사유 ${item.hiddenReason}`].filter(Boolean).join(', ')}</span>
+            </div>
+            <div className={styles.actions}>
+              <Tag kind="warning" icon={<TriangleAlert aria-hidden size={14} />}>숨김</Tag>
+              <Link to={`/posts/${item.id}`} className={styles.textLink}>글 보기</Link>
+              <Button variant="secondary" onClick={() => setPending({ title: '이 글을 되살릴까요?', body: '다시 모든 사람에게 보여요', label: '되살리기', run: () => updatePost(item.id, { status: 'PUBLISHED' }) })}>되살리기</Button>
+            </div>
+          </li>
+        )}
+      />
 
       <ConfirmModal
         open={pending !== null}
@@ -118,7 +121,7 @@ export function HiddenPostsPanel() {
         body={pending?.body ?? ''}
         confirmLabel={pending?.label ?? ''}
         loading={busy}
-        onConfirm={() => pending && act(pending.run, `${pending.label.replace('하기', '')}했어요`)}
+        onConfirm={() => pending && act(pending.run, pending.label === '되살리기' ? '글을 되살렸어요' : pending.label === '숨기기' ? '글을 숨겼어요' : '글을 삭제했어요')}
         onCancel={() => setPending(null)}
       />
     </section>
