@@ -8,13 +8,19 @@ type Props = {
   children: string
   // 새 회원의 글은 링크 주소를 그대로 보이고 이동 전에 묻는다
   confirmLinks?: boolean
+  // 목차에서 옮겨 갈 수 있게 제목에 section-순번 id를 붙인다
+  anchorHeadings?: boolean
 }
 
 const external = (href?: string) => Boolean(href && /^https?:\/\//.test(href))
 
 // 본문 Markdown. 위험한 태그와 속성은 rehype-sanitize가 지운다
-export function Markdown({ children, confirmLinks }: Props) {
+export function Markdown({ children, confirmLinks, anchorHeadings }: Props) {
   const [pending, setPending] = useState<string>()
+  let heading = 0
+  const anchor = (Tag: 'h1' | 'h2' | 'h3') => ({ children: text }: { children?: React.ReactNode }) => (
+    <Tag id={`section-${heading++}`} tabIndex={-1}>{text}</Tag>
+  )
 
   const components: Components = {
     a: ({ href, children: text }) => {
@@ -34,6 +40,7 @@ export function Markdown({ children, confirmLinks }: Props) {
         </a>
       )
     },
+    ...(anchorHeadings ? { h1: anchor('h1'), h2: anchor('h2'), h3: anchor('h3') } : {}),
     img: ({ src, alt }) => <img src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} loading="lazy" />,
   }
 
