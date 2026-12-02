@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ArrowLeft, ChevronRight, Plus, TriangleAlert } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useLoginPrompt, useMe } from '../../features/auth'
@@ -22,18 +23,31 @@ function NewDocButton() {
   const { data: me, isPending, isError, refetch } = useMe()
   const navigate = useNavigate()
   const requestLogin = useLoginPrompt()
-  if (isError && me === undefined) {
-    return (
-      <div role="alert">
-        <p>로그인 상태를 확인하지 못했어요</p>
-        <Button variant="secondary" onClick={() => refetch()}>다시 확인</Button>
-      </div>
-    )
+  const [retrying, setRetrying] = useState(false)
+  const failed = isError && me === undefined
+  const pending = isPending || retrying
+
+  async function activate() {
+    if (pending) return
+    if (failed) {
+      setRetrying(true)
+      try { await refetch() } finally { setRetrying(false) }
+    } else if (me) {
+      navigate('/wiki/new')
+    } else {
+      requestLogin('위키 문서를 쓰려면 로그인해 주세요')
+    }
   }
+
   return (
-    <Button variant="secondary" loading={isPending} icon={<Plus aria-hidden />} onClick={() => (me ? navigate('/wiki/new') : requestLogin('위키 문서를 쓰려면 로그인해 주세요'))}>
-      새 문서 쓰기
-    </Button>
+    <>
+      <p role="status" className={pending || failed ? styles.muted : styles.srOnly}>
+        {pending ? '로그인 상태를 확인하고 있어요' : failed ? '로그인 상태를 확인하지 못했어요' : '새 문서 쓰기를 사용할 수 있어요'}
+      </p>
+      <Button variant="secondary" loading={isPending && !retrying} aria-disabled={pending || undefined} icon={!failed && !retrying ? <Plus aria-hidden /> : undefined} onClick={activate}>
+        {failed || retrying ? '다시 확인' : '새 문서 쓰기'}
+      </Button>
+    </>
   )
 }
 
