@@ -158,8 +158,10 @@ function TaxonomyList({ kind }: { kind: TaxonomyKind }) {
       await updateTaxonomy(kind, item.id, patch)
       await refresh()
       toast({ kind: 'success', message: patch.active === false ? '선택한 분류를 꺼 뒀어요' : patch.active ? '선택한 분류를 다시 켰어요' : '바꿨어요' })
+      return true
     } catch {
       toast({ kind: 'error', message: '바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요' })
+      return false
     } finally {
       setTurningOff(null)
     }
@@ -195,18 +197,38 @@ function TaxonomyList({ kind }: { kind: TaxonomyKind }) {
   )
 }
 
-function TaxonomyRow({ item, onChange, onTurnOff }: { item: AdminTaxonomyItem; onChange: (p: { name?: string; sortOrder?: number; active?: boolean }) => void; onTurnOff: () => void }) {
-  const [name, setName] = useState(item.name)
-  const [order, setOrder] = useState(String(item.sortOrder))
-  const changed = name.trim() !== item.name || Number(order) !== item.sortOrder
+function TaxonomyRow({ item, onChange, onTurnOff }: { item: AdminTaxonomyItem; onChange: (p: { name?: string; sortOrder?: number; active?: boolean }) => Promise<boolean>; onTurnOff: () => void }) {
+  const [draftName, setName] = useState<string>()
+  const [draftOrder, setOrder] = useState<string>()
+  const [saving, setSaving] = useState(false)
+  const name = draftName ?? item.name
+  const order = draftOrder ?? String(item.sortOrder)
+  const patch = {
+    name: name.trim() !== item.name ? name.trim() : undefined,
+    sortOrder: Number(order) !== item.sortOrder ? Number(order) : undefined,
+  }
+  const changed = patch.name !== undefined || patch.sortOrder !== undefined
+
+  async function save() {
+    setSaving(true)
+    if (await onChange(patch)) {
+      setName(undefined)
+      setOrder(undefined)
+    }
+    setSaving(false)
+  }
+
   return (
     <tr>
-      <td><input className={styles.cellInput} aria-label={`${item.name} 이름`} value={name} maxLength={50} onChange={(e) => setName(e.target.value)} /></td>
+      <td><input className={styles.cellInput} aria-label={`${item.name} 이름`} value={name} maxLength={50} disabled={saving} onChange={(e) => setName(e.target.value === item.name ? undefined : e.target.value)} /></td>
       <td>{item.slug}</td>
-      <td><input className={styles.cellInput} aria-label={`${item.name} 순서`} inputMode="numeric" value={order} onChange={(e) => setOrder(e.target.value.replace(/\D/g, ''))} size={3} /></td>
+      <td><input className={styles.cellInput} aria-label={`${item.name} 순서`} inputMode="numeric" value={order} disabled={saving} onChange={(e) => {
+        const value = e.target.value.replace(/\D/g, '')
+        setOrder(value === String(item.sortOrder) ? undefined : value)
+      }} size={3} /></td>
       <td>{item.active ? <Tag kind="success">사용 중</Tag> : <Tag kind="neutral">꺼 둠</Tag>}</td>
       <td className={styles.actions}>
-        <Button variant="secondary" disabled={!changed || !name.trim()} onClick={() => onChange({ name: name.trim(), sortOrder: Number(order) })}>저장</Button>
+        <Button variant="secondary" disabled={!changed || !name.trim()} loading={saving} onClick={save}>저장</Button>
         {item.active ? <Button variant="ghost" onClick={onTurnOff}>꺼 두기</Button> : <Button variant="ghost" onClick={() => onChange({ active: true })}>다시 켜기</Button>}
       </td>
     </tr>

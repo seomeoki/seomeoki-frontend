@@ -138,6 +138,32 @@ describe('글 고정', () => {
 })
 
 describe('계정 제한과 분류 관리', () => {
+  it('다른 운영자가 바꾼 순서는 그대로 두고 직접 수정한 이름만 저장한다', async () => {
+    let item = { id: 5, name: '원래 이름', slug: 'sample', sortOrder: 2, active: true }
+    const sent = setup({ extra: (path, init) => {
+      if (path === '/admin/topics') return Response.json([item])
+      if (path === '/admin/topics/5' && init.method === 'PATCH') {
+        item = { ...item, ...JSON.parse(String(init.body)) }
+        return Response.json(item)
+      }
+    } })
+    const { client } = renderRoutes(routes, '/admin?tab=taxonomy')
+    const input = await screen.findByRole('textbox', { name: '원래 이름 이름' })
+    const row = within(screen.getByRole('row', { name: /sample/ }))
+    await userEvent.clear(input)
+    await userEvent.type(input, '편집 이름')
+    item = { ...item, sortOrder: 9 }
+    await client.invalidateQueries({ queryKey: ['admin', 'topics'] })
+    await waitFor(() => expect(row.getByRole('textbox', { name: '원래 이름 순서' })).toHaveValue('9'))
+    expect(input).toHaveValue('편집 이름')
+    await userEvent.click(row.getByRole('button', { name: '저장' }))
+    expect(sent).toContainEqual({ path: '/admin/topics/5', method: 'PATCH', body: { name: '편집 이름' } })
+    await waitFor(() => expect(row.getByRole('button', { name: '저장' })).toBeDisabled())
+    item = { ...item, name: '서버 이름' }
+    await client.invalidateQueries({ queryKey: ['admin', 'topics'] })
+    await waitFor(() => expect(row.getByRole('textbox', { name: '서버 이름 이름' })).toHaveValue('서버 이름'))
+  })
+
   it('운영자 계정 제한은 서버 오류를 알린다', async () => {
     setup({ extra: (path, init) => (path === '/users/관리자' ? Response.json({ id: 1, nickname: '관리자', createdAt: '2026-11-01T00:00:00Z', topics: [], tools: [] }) : path === '/admin/users/1' && init.method === 'PATCH' ? Response.json({ code: 'CANNOT_RESTRICT_ADMIN', message: '불가' }, { status: 400 }) : undefined) })
     renderRoutes(routes, '/admin?tab=users')
