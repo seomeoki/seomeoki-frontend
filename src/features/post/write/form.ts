@@ -1,4 +1,4 @@
-import { api } from '../../../shared/api'
+import { api, ApiError } from '../../../shared/api'
 import type { DevStage, PostDetail } from '../detail'
 import type { Difficulty, PostType } from '../types'
 
@@ -62,23 +62,27 @@ export function fromPost(post: PostDetail): PostForm {
 const opt = (value: string) => value.trim() || undefined
 
 // 새 글은 빈 값을 생략하고 수정은 지운 값만 null로 보낸다
-function optionalChange<T>(value: T | null, original: T | null | undefined) {
+const optionalFields = ['title', 'topicId', 'usedRecipeId'] as const
+export type OptionalPostField = typeof optionalFields[number]
+
+function optionalChange<T>(value: T | null, original: T | null | undefined, resend = false) {
+  if (resend) return value
   if (original === undefined) return value ?? undefined
   return value === original ? undefined : value
 }
 
-export function toRequest(form: PostForm, original: PostForm | undefined, devTopic: boolean, confirm?: boolean) {
+export function toRequest(form: PostForm, original: PostForm | undefined, devTopic: boolean, confirm?: boolean, resend?: ReadonlySet<OptionalPostField>) {
   const recipe = form.type === 'RECIPE'
   const r = form.recipe
   return {
     type: original ? undefined : form.type,
-    title: optionalChange(form.title.trim() || null, original ? original.title.trim() || null : undefined),
+    title: optionalChange(form.title.trim() || null, original ? original.title.trim() || null : undefined, resend?.has('title')),
     body: opt(form.body) ?? (recipe || original ? undefined : ''),
-    topicId: optionalChange(form.topicId, original?.topicId),
+    topicId: optionalChange(form.topicId, original?.topicId, resend?.has('topicId')),
     tools: form.tools.filter((t) => t.toolId !== null).map((t) => ({ toolId: t.toolId, modelName: opt(t.modelName) })),
     tags: form.tags,
     imageUrls: form.imageUrls,
-    usedRecipeId: form.type === 'RESULT' ? optionalChange(form.usedRecipeId, original?.usedRecipeId) : undefined,
+    usedRecipeId: form.type === 'RESULT' ? optionalChange(form.usedRecipeId, original?.usedRecipeId, resend?.has('usedRecipeId')) : undefined,
     recipe: recipe
       ? {
           summary: r.summary.trim(), difficulty: r.difficulty || undefined, devStage: devTopic && r.devStage ? r.devStage : undefined,
@@ -151,8 +155,19 @@ export function createPost(form: PostForm, devTopic: boolean, confirm?: boolean)
   return api<PostDetail>('/posts', { method: 'POST', body: toRequest(form, undefined, devTopic, confirm) })
 }
 
-export function updatePost(id: number, form: PostForm, original: PostForm, devTopic: boolean, confirm?: boolean) {
-  return api<PostDetail>(`/posts/${id}`, { method: 'PATCH', body: toRequest(form, original, devTopic, confirm) })
+export async function updatePost(id: number, form: PostForm, original: PostForm, devTopic: boolean, resend: Set<OptionalPostField>, confirm?: boolean) {
+  const body = toRequest(form, original, devTopic, confirm, resend)
+  try {
+    return await api<PostDetail>(`/posts/${id}`, { method: 'PATCH', body })
+  } catch (error) {
+    // 저장 여부를 모르는 항목은 재시도할 때 현재 값을 보낸다
+    if (!(error instanceof ApiError) || error.status === 0 || error.status >= 500) {
+      for (const field of optionalFields) {
+        if (body[field] !== undefined) resend.add(field)
+      }
+    }
+    throw error
+  }
 }
 
 // 임시 저장은 유형마다 이 기기에 하나씩 둔다

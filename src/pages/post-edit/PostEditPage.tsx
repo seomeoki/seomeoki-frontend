@@ -43,7 +43,7 @@ export default function PostEditPage() {
       </section>
     )
   }
-  return <Editor post={post.data} />
+  return <Editor key={postId} post={post.data} />
 }
 
 function Editor({ post }: { post: PostDetail }) {
