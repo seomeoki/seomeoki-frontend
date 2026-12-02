@@ -111,7 +111,7 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
     setSecret(null)
     setSending(true)
     try {
-      const saved = editing ? await updatePost(postId, form, devTopic, confirm) : await createPost(form, devTopic, confirm)
+      const saved = editing ? await updatePost(postId, form, initial, devTopic, confirm) : await createPost(form, devTopic, confirm)
       leaving.current = true
       if (!editing) clearDraft(t)
       queryClient.setQueryData(postKey(saved.id), saved)
