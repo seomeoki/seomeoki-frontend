@@ -81,6 +81,10 @@ export function useWikiDoc(slug: string) {
   return useQuery({ queryKey: wikiKey(slug), queryFn: ({ signal }) => api<WikiDocument>(apiPath(slug), { signal }), enabled: slug !== '' })
 }
 
+export function fetchRevision(slug: string, no: number) {
+  return api<Revision>(`${apiPath(slug)}/revisions/${no}`)
+}
+
 export function useRevision(slug: string, no: number | null) {
   return useQuery({
     queryKey: ['wiki', slug, 'revision', no],
