@@ -1,7 +1,19 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Button } from '../../shared/ui'
-import { startLogin } from './login'
+import { startLogin, type Provider } from './login'
+import kakaoLogo from './assets/kakao.svg'
+import naverLogo from './assets/naver.svg'
+import googleLogo from './assets/google.svg'
+import kakaoLoading from './assets/kakao-loading.svg'
+import naverLoading from './assets/naver-loading.svg'
+import googleLoading from './assets/google-loading.svg'
 import styles from './LoginPanel.module.css'
+
+const providers = [
+  { id: 'kakao', label: '카카오 로그인', logo: kakaoLogo, spinner: kakaoLoading },
+  { id: 'naver', label: '네이버 로그인', logo: naverLogo, spinner: naverLoading },
+  { id: 'google', label: 'Google로 로그인', logo: googleLogo, spinner: googleLoading },
+] as const
 
 type Props = {
   returnTo: string
@@ -9,13 +21,52 @@ type Props = {
 
 // 로그인 화면과 로그인 안내 창이 함께 쓰는 단추와 동의 안내
 export function LoginPanel({ returnTo }: Props) {
+  const [pending, setPending] = useState<Provider | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (!pending) return
+    const reset = () => setPending(null)
+    window.addEventListener('pageshow', reset)
+    // 이동을 취소하고 현재 화면에 남아도 다시 시도할 수 있다
+    const timeout = window.setTimeout(reset, 10000)
+    return () => {
+      window.removeEventListener('pageshow', reset)
+      window.clearTimeout(timeout)
+    }
+  }, [pending])
+
+  function login(provider: Provider) {
+    setFailed(false)
+    setPending(provider)
+    try {
+      startLogin(provider, returnTo)
+    } catch {
+      setPending(null)
+      setFailed(true)
+    }
+  }
+
   return (
     <div className={styles.panel}>
       <div className={styles.buttons}>
-        <Button variant="secondary" onClick={() => startLogin('google', returnTo)} data-autofocus>구글로 계속하기</Button>
-        <Button variant="secondary" onClick={() => startLogin('kakao', returnTo)}>카카오로 계속하기</Button>
-        <Button variant="secondary" onClick={() => startLogin('naver', returnTo)}>네이버로 계속하기</Button>
+        {providers.map(({ id, label, logo, spinner }) => (
+          <button
+            key={id}
+            type="button"
+            className={`${styles.socialButton} ${styles[id]} text-label-1`}
+            data-autofocus={id === 'kakao' || undefined}
+            disabled={pending !== null}
+            aria-busy={pending === id || undefined}
+            onClick={() => login(id)}
+          >
+            <img src={logo} alt="" />
+            <span>{pending === id ? '로그인하는 중' : label}</span>
+            {pending === id && <img className={styles.spinner} src={spinner} alt="" />}
+          </button>
+        ))}
       </div>
+      {failed && <p role="alert">로그인을 시작하지 못했어요. 다시 시도해 주세요</p>}
       <p className={styles.note}>
         처음이면 가입할 때 이용 약관, 개인정보 처리방침, 위키 공개 라이선스에 동의를 받아요
       </p>

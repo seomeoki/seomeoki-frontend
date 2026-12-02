@@ -16,6 +16,7 @@ export function LoginModal({ open, reason, onClose }: Props) {
     <Modal
       open={open}
       onClose={onClose}
+      className={styles.loginModal}
       title={reason ?? '로그인'}
       actions={<Button variant="ghost" onClick={onClose}>닫기</Button>}
     >
