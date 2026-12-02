@@ -1,0 +1,39 @@
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-20) 0;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.recipe {
+  font: 600 15px/24px var(--font-sans);
+  color: var(--color-text-primary);
+}
+
+.tool {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font: 400 13px/20px var(--font-sans);
+  color: var(--color-text-secondary);
+}
+
+.note {
+  font: 400 15px/24px var(--font-sans);
+}
+
+.image {
+  width: 160px;
+  height: 120px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-muted);
+  object-fit: cover;
+}
