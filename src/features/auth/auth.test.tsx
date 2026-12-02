@@ -19,6 +19,12 @@ function expectLoginButtons(container: HTMLElement) {
   providers.forEach(({ name }, index) => expect(buttons[index]).toHaveAccessibleName(name))
 }
 
+function expectPendingNaver(buttons: HTMLElement[]) {
+  expect(buttons).toHaveLength(providers.length)
+  for (const button of buttons) expect(button).toBeDisabled()
+  expect(buttons[1]).toHaveAttribute('aria-busy', 'true')
+}
+
 function Page() {
   const requestLogin = useLoginPrompt()
   return <button type="button" onClick={() => requestLogin('좋아요를 누르려면 로그인해 주세요')}>좋아요</button>
@@ -140,19 +146,57 @@ describe('공통 레이아웃의 로그인 처리', () => {
     }
   })
 
-  it('브라우저가 인증 이동 실패를 알리면 다른 제공자로 다시 시도할 수 있다', async () => {
+  it('로그인 창을 다시 열어도 진행 중인 인증을 유지하고 닫힌 동안 이동이 실패하면 재시도할 수 있다', async () => {
     mockApi(() => unauthorized())
     const navigation = new EventTarget()
     vi.stubGlobal('navigation', navigation)
-    vi.stubGlobal('location', { assign: vi.fn() })
-    renderRoutes(routes, '/login')
-    const kakao = await screen.findByRole('button', { name: '카카오 로그인' })
-    const naver = screen.getByRole('button', { name: '네이버 로그인' })
-    await userEvent.click(kakao)
-    expect(naver).toBeDisabled()
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const returnTo = '/posts/3?tab=tried#reply'
+    renderRoutes(routes, returnTo)
+    const like = await screen.findByRole('button', { name: '좋아요' })
+    await userEvent.click(like)
+    let dialog = within(screen.getByRole('dialog'))
+    await userEvent.click(dialog.getByRole('button', { name: '네이버 로그인' }))
+    await userEvent.click(dialog.getByRole('button', { name: '닫기' }))
+    await userEvent.click(like)
+    dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('button', { name: '닫기' })).toHaveFocus()
+    await userEvent.click(dialog.getByRole('button', { name: '카카오 로그인' }))
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/oauth2/authorization/naver')
+    expect(peekReturnTo()).toBe(returnTo)
+    expectPendingNaver(dialog.getAllByRole('button', { name: /로그인/ }))
+    await userEvent.click(dialog.getByRole('button', { name: '닫기' }))
     act(() => { navigation.dispatchEvent(new Event('navigateerror')) })
-    await userEvent.click(naver)
-    expect(window.location.assign).toHaveBeenNthCalledWith(2, '/oauth2/authorization/naver')
+    await userEvent.click(like)
+    dialog = within(screen.getByRole('dialog'))
+    expect(dialog.queryByRole('button', { busy: true })).toBeNull()
+    await userEvent.click(dialog.getByRole('button', { name: '카카오 로그인' }))
+    expect(assign).toHaveBeenCalledTimes(2)
+    expect(assign).toHaveBeenLastCalledWith('/oauth2/authorization/kakao')
+    expect(peekReturnTo()).toBe(returnTo)
+  })
+
+  it.each(['본문', '안내 창'])('로그인 화면의 %s에서 인증을 시작하면 두 곳에서 같은 제공자를 기다리고 복귀 위치를 유지한다', async (from) => {
+    mockApi(() => unauthorized())
+    const returnTo = '/posts/3?tab=tried#reply'
+    sessionStorage.setItem('seomeoki.loginReturnTo', returnTo)
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    renderRoutes(routes, '/login')
+    const main = within(await screen.findByRole('main'))
+    const open = within(screen.getByRole('banner')).getAllByRole('button', { name: '로그인' })[0]
+    if (from === '본문') await userEvent.click(main.getByRole('button', { name: '네이버 로그인' }))
+    await userEvent.click(open)
+    const dialog = within(screen.getByRole('dialog'))
+    if (from === '안내 창') await userEvent.click(dialog.getByRole('button', { name: '네이버 로그인' }))
+    expect(peekReturnTo()).toBe(returnTo)
+    expectPendingNaver(dialog.getAllByRole('button', { name: /로그인/ }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Google로 로그인' }))
+    await userEvent.click(dialog.getByRole('button', { name: '닫기' }))
+    expectPendingNaver(main.getAllByRole('button', { name: /로그인/ }))
+    await userEvent.click(main.getByRole('button', { name: '카카오 로그인' }))
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/oauth2/authorization/naver')
   })
 
   it('인증 화면을 열지 못하면 오류를 알리고 같은 제공자로 다시 시도할 수 있다', async () => {
