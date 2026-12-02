@@ -34,3 +34,20 @@
   font: 400 13px/20px var(--font-sans);
   color: var(--color-text-tertiary);
 }
+
+.toc {
+  padding: var(--space-12) var(--space-16);
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-md);
+}
+
+.toc summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+}

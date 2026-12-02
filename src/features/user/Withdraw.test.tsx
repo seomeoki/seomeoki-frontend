@@ -38,19 +38,19 @@ describe('탈퇴', () => {
     await userEvent.click(await screen.findByRole('link', { name: '탈퇴하기' }))
     expect(await screen.findByRole('heading', { name: '탈퇴하기 전에 확인해 주세요' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '탈퇴 계속하기' }))
-    expect(screen.getByText('내가 쓴 글과 댓글을 어떻게 할지 골라 주세요')).toBeInTheDocument()
-    await userEvent.click(screen.getByLabelText('모두 삭제하기'))
+    expect(screen.getByText('내가 쓴 글을 어떻게 할지 골라 주세요')).toBeInTheDocument()
+    await userEvent.click(screen.getByLabelText('내 글 삭제하기'))
     await userEvent.click(screen.getByRole('button', { name: '탈퇴 계속하기' }))
     expect(screen.getByText('위키 기여가 익명으로 남는다는 것을 확인해 주세요')).toBeInTheDocument()
     await userEvent.click(screen.getByLabelText('위키 기여는 익명으로 남는다는 것을 확인했어요'))
     await userEvent.click(screen.getByRole('button', { name: '탈퇴 계속하기' }))
-    expect(await screen.findByText(/내 글과 댓글은 모두 지워지고/)).toBeInTheDocument()
+    expect(await screen.findByText(/작성한 글은 삭제되고/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
     expect(sent).toEqual([{ postHandling: 'DELETE' }])
   })
 
-  it('탈퇴에 실패하면 계정이 그대로라고 알리고 다시 시도할 수 있다', async () => {
+  it('탈퇴 결과를 확인할 수 없으면 선택한 방식을 유지하고 다시 확인받는다', async () => {
     let first = true
     const sent = setup(() => (first ? ((first = false), Response.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: 500 })) : new Response(null, { status: 204 })))
     renderRoutes(routes, '/settings?step=withdraw')
@@ -58,7 +58,7 @@ describe('탈퇴', () => {
     await userEvent.click(screen.getByLabelText('위키 기여는 익명으로 남는다는 것을 확인했어요'))
     await userEvent.click(screen.getByRole('button', { name: '탈퇴 계속하기' }))
     await userEvent.click(await screen.findByRole('button', { name: '탈퇴하기' }))
-    expect(await screen.findByText('탈퇴하지 못했어요')).toBeInTheDocument()
+    expect(await screen.findByText('탈퇴 결과를 확인하지 못했어요')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     await userEvent.click(await screen.findByRole('button', { name: '탈퇴하기' }))
     await waitFor(() => expect(sent).toHaveLength(2))

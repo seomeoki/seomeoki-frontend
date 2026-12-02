@@ -17,7 +17,7 @@ describe('안내', () => {
     expect(screen.getByRole('link', { name: '이용 규칙' })).toHaveAttribute('aria-current', 'page')
     await userEvent.click(screen.getByRole('link', { name: '위키 공개 라이선스' }))
     expect(router.state.location.pathname).toBe('/guide/license')
-    expect(await screen.findByText(/CC BY-SA 4.0/)).toBeInTheDocument()
+    expect(await screen.findByText(/종류와 버전, 원문은 운영자가 확정한 뒤/)).toBeInTheDocument()
   })
 })
 
@@ -27,7 +27,7 @@ describe('오류 화면', () => {
     expect(errorKind(err(0))).toBe('network')
     expect(errorKind(err(429, 'RATE_LIMITED'))).toBe('rateLimited')
     expect(errorKind(err(503))).toBe('maintenance')
-    expect(errorKind(err(403, 'FORBIDDEN'))).toBe('restricted')
+    expect(errorKind(err(403, 'FORBIDDEN'))).toBe('forbidden')
     expect(errorKind(err(403, 'POST_HIDDEN'))).toBe('forbidden')
     expect(errorKind(err(500))).toBe('server')
     expect(errorKind(new Error('boom'))).toBe('unexpected')

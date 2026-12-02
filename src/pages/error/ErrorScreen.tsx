@@ -10,10 +10,10 @@ const copy: Record<ErrorKind, { icon: ReactNode; title: string; text: string; re
   forbidden: { icon: <Lock aria-hidden />, title: '볼 수 없는 화면이에요', text: '이 화면을 볼 권한이 없어요. 로그인한 계정을 확인해 주세요.', retry: false },
   restricted: { icon: <Ban aria-hidden />, title: '계정이 제한됐어요', text: '운영 정책에 따라 지금은 읽기만 할 수 있어요. 제한 사유는 알림에서 볼 수 있어요.', retry: false },
   server: { icon: <ServerCrash aria-hidden />, title: '잠시 문제가 생겼어요', text: '서버에서 요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.', retry: true },
-  network: { icon: <CloudOff aria-hidden />, title: '인터넷 연결이 끊겼어요', text: '연결을 확인한 뒤 다시 시도해 주세요. 쓰던 내용은 이 기기에 임시 저장돼 있어요.', retry: true },
-  maintenance: { icon: <Wrench aria-hidden />, title: '점검 중이에요', text: '더 나은 서비스를 위해 잠시 점검하고 있어요. 조금 뒤 다시 들어와 주세요.', retry: true },
-  rateLimited: { icon: <Hourglass aria-hidden />, title: '잠시 쉬었다가 다시 해 주세요', text: '짧은 시간에 요청이 많았어요. 1분쯤 뒤에 다시 할 수 있어요.', retry: true },
-  unexpected: { icon: <TriangleAlert aria-hidden />, title: '화면을 불러오지 못했어요', text: '잠시 뒤 다시 불러와 주세요. 같은 문제가 계속되면 안내 화면으로 알려 주세요.', retry: true },
+  network: { icon: <CloudOff aria-hidden />, title: '인터넷 연결이 끊겼어요', text: '연결을 확인한 뒤 다시 시도해 주세요.', retry: true },
+  maintenance: { icon: <Wrench aria-hidden />, title: '서비스가 잠시 응답하지 않아요', text: '지금은 서비스에 연결할 수 없어요. 조금 뒤 다시 들어와 주세요.', retry: true },
+  rateLimited: { icon: <Hourglass aria-hidden />, title: '잠시 쉬었다가 다시 해 주세요', text: '짧은 시간에 요청이 많았어요. 잠시 뒤 다시 시도해 주세요.', retry: true },
+  unexpected: { icon: <TriangleAlert aria-hidden />, title: '화면을 불러오지 못했어요', text: '잠시 뒤 다시 불러와 주세요.', retry: true },
 }
 
 type Props = { kind: ErrorKind; onRetry?: () => void; title?: string }

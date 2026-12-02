@@ -10,8 +10,8 @@ import styles from './Withdraw.module.css'
 type PostHandling = 'ANONYMIZE' | 'DELETE'
 
 const choices: { value: PostHandling; label: string; text: string }[] = [
-  { value: 'ANONYMIZE', label: '익명으로 남기기', text: '글은 남고 닉네임과 사진만 지워져요. 다른 사람이 따라 해 본 레시피도 계속 볼 수 있어요.' },
-  { value: 'DELETE', label: '모두 삭제하기', text: '글과 댓글이 모두 지워지고 되돌릴 수 없어요. 내 레시피에 달린 써봤어요 기록도 함께 사라져요.' },
+  { value: 'ANONYMIZE', label: '익명으로 남기기', text: '작성한 글은 남고 작성자는 탈퇴한 회원으로 표시돼요. 다른 사람이 따라 해 본 레시피도 계속 볼 수 있어요.' },
+  { value: 'DELETE', label: '내 글 삭제하기', text: '작성한 글을 삭제해요. 삭제한 글은 되살릴 수 없어요.' },
 ]
 
 // 설정 안의 탈퇴 흐름. 글 처리 방식과 위키 기여 안내를 확인받고 한 번 더 묻는다
@@ -27,7 +27,7 @@ export function Withdraw({ onCancel }: { onCancel: () => void }) {
   const [failed, setFailed] = useState(false)
 
   function next() {
-    if (!handling) return setError('내가 쓴 글과 댓글을 어떻게 할지 골라 주세요')
+    if (!handling) return setError('내가 쓴 글을 어떻게 할지 골라 주세요')
     if (!agreed) return setError('위키 기여가 익명으로 남는다는 것을 확인해 주세요')
     setError(undefined)
     setConfirming(true)
@@ -61,18 +61,18 @@ export function Withdraw({ onCancel }: { onCancel: () => void }) {
         <div className={styles.fail} role="alert">
           <TriangleAlert aria-hidden />
           <div>
-            <p className="text-body-2-strong">탈퇴하지 못했어요</p>
-            <p>계정은 그대로 있어요. 잠시 뒤 다시 시도해 주세요.</p>
+            <p className="text-body-2-strong">탈퇴 결과를 확인하지 못했어요</p>
+            <p>선택한 내용은 그대로 있어요. 연결을 확인한 뒤 다시 시도해 주세요.</p>
             <Button variant="ghost" onClick={() => { setFailed(false); setConfirming(true) }}>다시 시도</Button>
           </div>
         </div>
       )}
 
       <h2 className="text-title-3">탈퇴하기 전에 확인해 주세요</h2>
-      <p className={styles.muted}>탈퇴하면 계정 정보는 바로 지워지고, 글은 아래에서 고른 방식대로 처리돼요.</p>
+      <p className={styles.muted}>탈퇴하면 프로필 정보와 소셜 계정 연결은 지워지고, 글은 아래에서 고른 방식대로 처리돼요.</p>
 
       <fieldset className={styles.choices}>
-        <legend className="text-body-2-strong">내가 쓴 글과 댓글</legend>
+        <legend className="text-body-2-strong">내가 쓴 글</legend>
         {choices.map((c) => (
           <div key={c.value} className={styles.choice}>
             <Radio name="post-handling" value={c.value} label={c.label} checked={handling === c.value} onChange={() => { setHandling(c.value); setError(undefined) }} />
@@ -97,7 +97,7 @@ export function Withdraw({ onCancel }: { onCancel: () => void }) {
         open={confirming}
         kind="destructive"
         title="정말 탈퇴할까요?"
-        body={`${handling === 'DELETE' ? '내 글과 댓글은 모두 지워지고' : '내 글은 익명으로 남고'} 계정 정보는 바로 지워져요. 같은 계정으로 다시 가입해도 이전 기록은 돌아오지 않아요.`}
+        body={`${handling === 'DELETE' ? '작성한 글은 삭제되고' : '내 글은 익명으로 남고'} 프로필 정보와 소셜 계정 연결이 지워져요. 같은 계정으로 다시 가입해도 이전 기록은 돌아오지 않아요.`}
         confirmLabel="탈퇴하기"
         loading={pending}
         onConfirm={withdraw}

@@ -8,6 +8,6 @@ export function errorKind(error: unknown): ErrorKind {
   if (error.status === 0) return 'network'
   if (error.status === 429) return 'rateLimited'
   if (error.status === 503) return 'maintenance'
-  if (error.status === 403) return error.code === 'FORBIDDEN' ? 'restricted' : 'forbidden'
+  if (error.status === 403) return 'forbidden'
   return 'server'
 }

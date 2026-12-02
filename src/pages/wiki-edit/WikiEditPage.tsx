@@ -33,6 +33,7 @@ export default function WikiEditPage() {
         <Lock aria-hidden />
         <h1 className="text-headline">{blocked.title}</h1>
         <p className={styles.muted}>{blocked.text}</p>
+        {me.status === 'RESTRICTED' && <Link to="/notifications" className={buttonClass('secondary')}>알림 보기</Link>}
         <Link to={wikiPath(slug)} className={buttonClass('secondary')}>문서로 돌아가기</Link>
       </section>
     )
