@@ -23,6 +23,8 @@ function useAuthRedirect() {
       if (pathname !== '/onboarding') navigate('/onboarding', { replace: true })
       return
     }
+    // 온보딩 화면은 마칠 때 직접 돌려보낸다
+    if (pathname === '/onboarding') return
     const returnTo = takeReturnTo()
     if (returnTo && returnTo !== `${pathname}${search}`) navigate(returnTo, { replace: true })
   }, [me, pathname, search, navigate])

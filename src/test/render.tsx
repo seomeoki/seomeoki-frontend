@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-rout
 import { vi } from 'vitest'
 import { ToastProvider } from '../shared/ui'
 
-type Handler = (url: URL, init: RequestInit) => Response | Promise<Response> | undefined
+type Handler = (url: URL, init: RequestInit) => Response | Promise<Response | undefined> | undefined
 
 // 경로별 응답을 정해 fetch를 바꾼다. 정하지 않은 요청은 404
 export function mockApi(handler: Handler) {

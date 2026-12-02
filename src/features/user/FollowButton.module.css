@@ -1,0 +1,18 @@
+.compact {
+  flex: none;
+}
+
+.wide {
+  width: 100%;
+}
+
+/* 팔로우 전에는 연한 키 컬러 면으로 구분한다 */
+.follow.follow {
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand-strong);
+}
+
+.follow.follow:hover {
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
+}

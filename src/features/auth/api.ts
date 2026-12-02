@@ -41,3 +41,8 @@ export function useUnreadCount(enabled: boolean) {
     select: (data) => data.count,
   })
 }
+
+// 세션을 끝내고 로그인 정보 캐시를 지운다
+export async function logout() {
+  await api<void>('/auth/logout', { method: 'POST' })
+}
