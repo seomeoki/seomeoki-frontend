@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Check, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { Tag } from '../../shared/ui'
@@ -8,11 +9,18 @@ import styles from './TriedRecordRow.module.css'
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' })
 
-// 프로필의 써봤어요 기록 한 줄. 성공과 안 됨은 색과 아이콘, 문구로 함께 구분한다
-export function TriedRecordRow({ record, tools }: { record: TriedRecord; tools?: TaxonomyItem[] }) {
+type Props = {
+  // 레시피 상세에서는 레시피 id와 제목 없이 쓴다
+  record: Omit<TriedRecord, 'recipeId' | 'recipeTitle'> & Partial<Pick<TriedRecord, 'recipeId' | 'recipeTitle'>>
+  tools?: TaxonomyItem[]
+  actions?: ReactNode
+}
+
+// 프로필과 레시피 상세의 써봤어요 기록 한 줄. 성공과 안 됨은 색과 아이콘, 문구로 함께 구분한다
+export function TriedRecordRow({ record, tools, actions }: Props) {
   const tool = tools?.find((t) => t.id === record.toolId)
   return (
-    <li className={styles.row}>
+    <li className={styles.row} id={`tried-${record.id}`}>
       <div className={styles.head}>
         <AuthorLine author={record.author} meta={dateFormat.format(new Date(record.createdAt))} />
         {record.success ? (
@@ -20,8 +28,9 @@ export function TriedRecordRow({ record, tools }: { record: TriedRecord; tools?:
         ) : (
           <Tag kind="error" icon={<TriangleAlert aria-hidden />}>안 됐어요</Tag>
         )}
+        {actions}
       </div>
-      <Link to={`/posts/${record.recipeId}#tried`} className={styles.recipe}>{record.recipeTitle ?? '삭제된 레시피'}</Link>
+      {record.recipeId !== undefined && <Link to={`/posts/${record.recipeId}#tried`} className={styles.recipe}>{record.recipeTitle ?? '삭제된 레시피'}</Link>}
       {tool && (
         <p className={styles.tool}>
           사용한 도구 <Tag kind="neutral">{tool.name}</Tag>

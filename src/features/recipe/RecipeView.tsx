@@ -53,7 +53,7 @@ export function RecipeView({ postId, recipe, imageUrls, loggedIn }: Props) {
 
       <div className={styles.tried}>
         {tried.successCount + tried.failCount === 0 ? (
-          <p className={styles.triedEmpty}>아직 써본 사람이 없어요. 처음으로 해 보고 결과를 알려 주세요</p>
+          <p className={styles.triedEmpty}>아직 써봤어요 기록이 없어요</p>
         ) : (
           <>
             <p className={styles.triedCounts}>
