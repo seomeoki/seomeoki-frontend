@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, History, Lock, TriangleAlert } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -116,8 +116,16 @@ function Header({ doc, title, back }: { doc: WikiDocument; title: string; back: 
 
 function RevisionList({ doc }: { doc: WikiDocument }) {
   const revisions = useRevisions(doc.slug)
+  const queryClient = useQueryClient()
+  const latestNo = revisions.data?.pages[0]?.items[0]?.revisionNo
   const { canRevert, ask, modal } = useRevert(doc)
   const base = `${wikiPath(doc.slug)}/history`
+
+  useEffect(() => {
+    if (latestNo && latestNo > doc.revisionNo) {
+      void queryClient.invalidateQueries({ queryKey: wikiKey(doc.slug), exact: true })
+    }
+  }, [latestNo, doc.revisionNo, doc.slug, queryClient])
 
   return (
     <section className={styles.page}>

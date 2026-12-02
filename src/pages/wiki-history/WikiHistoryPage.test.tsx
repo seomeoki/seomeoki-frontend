@@ -9,16 +9,16 @@ const editor = { id: 2, nickname: '하루코딩', profileImageUrl: null, withdra
 const gone = { id: null, nickname: null, profileImageUrl: null, withdrawn: true }
 const doc = (extra: object = {}) => ({ id: 5, slug: '맞춤-지침', title: '맞춤 지침', kind: 'FEATURE', locked: false, revisionNo: 3, body: '', lastEditor: editor, updatedAt: new Date().toISOString(), sources: [], ...extra })
 const rev = (no: number, extra: object = {}) => ({ id: no, slug: '맞춤-지침', title: '맞춤 지침', revisionNo: no, body: null, editor, summary: `${no}판 요약`, revertedFrom: null, createdAt: '2026-12-01T03:00:00Z', ...extra })
-const bodies: Record<number, string> = { 1: '첫 줄', 2: '첫 줄\n둘째 줄', 3: '첫 줄 고침\n둘째 줄' }
+const bodies: Record<number, string> = { 1: '첫 줄', 2: '첫 줄\n둘째 줄', 3: '첫 줄 고침\n둘째 줄', 4: '첫 줄 고침\n둘째 줄\n새 판의 줄' }
 const me = (extra: object = {}) => ({ id: 1, nickname: '나', bio: null, profileImageUrl: null, role: 'MEMBER', status: 'ACTIVE', onboarded: true, ...extra })
 
-function setup({ wiki = doc(), user = me() as object | null, revert = () => Response.json(doc({ revisionNo: 4 })) } = {}) {
+function setup({ wiki = doc(), loadWiki = () => wiki, user = me() as object | null, revert = () => Response.json(doc({ revisionNo: 4 })) } = {}) {
   const sent: unknown[] = []
   mockApi((url, init) => {
     const path = decodeURIComponent(url.pathname.replace('/api/v1', ''))
     if (path === '/auth/me') return user ? Response.json(user) : unauthorized()
-    if (path === '/wiki/맞춤-지침') return Response.json(wiki)
-    if (path === '/wiki/맞춤-지침/revisions') return Response.json({ items: [rev(3), rev(2, { editor: gone, revertedFrom: 1 }), rev(1)].slice(3 - wiki.revisionNo), nextCursor: null })
+    if (path === '/wiki/맞춤-지침') return Response.json(loadWiki())
+    if (path === '/wiki/맞춤-지침/revisions') return Response.json({ items: [rev(4), rev(3), rev(2, { editor: gone, revertedFrom: 1 }), rev(1)].slice(4 - wiki.revisionNo), nextCursor: null })
     const one = /\/revisions\/(\d)$/.exec(path)
     if (one) return Response.json(rev(Number(one[1]), { body: bodies[Number(one[1])] }))
     if (path === '/wiki/맞춤-지침/revert') {
@@ -89,6 +89,17 @@ describe('수정 이력', () => {
 })
 
 describe('변경 비교', () => {
+  it('문서보다 새 판이 이력에 있으면 문서를 갱신해 그 판을 비교한다', async () => {
+    const latest = doc({ revisionNo: 4 })
+    const loadWiki = vi.fn(() => latest).mockReturnValueOnce(doc())
+    setup({ wiki: latest, loadWiki })
+    renderRoutes(routes, '/wiki/맞춤-지침/history')
+    await userEvent.click(await screen.findByRole('link', { name: '4판 바뀐 부분 비교' }))
+    expect(await screen.findByText('새 판의 줄')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: '비교할 판' })).toHaveValue('4')
+    expect(loadWiki).toHaveBeenCalledTimes(2)
+  })
+
   it('주소의 두 판을 줄 단위로 비교하고 고른 판을 주소에 남긴다', async () => {
     setup()
     const { router } = renderRoutes(routes, '/wiki/맞춤-지침/history?from=2&to=3')
