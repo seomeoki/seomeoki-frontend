@@ -8,7 +8,7 @@ import NotificationsPage from './NotificationsPage'
 const me = { id: 1, nickname: '디자인하는하루', bio: null, profileImageUrl: null, role: 'MEMBER', status: 'ACTIVE', onboarded: true }
 const actor = { id: 7, nickname: '정리왕토끼', profileImageUrl: null, withdrawn: false }
 const items = [
-  { id: 2, type: 'COMMENT', actor, targetType: 'POST', targetId: 5, read: false, createdAt: new Date().toISOString() },
+  { id: 2, type: 'COMMENT', actor, targetType: 'COMMENT', targetId: 31, postId: 5, read: false, createdAt: new Date().toISOString() },
   { id: 1, type: 'LIKE', actor, targetType: 'POST', targetId: 6, read: true, createdAt: new Date().toISOString() },
 ]
 const routes = [{ element: <AppLayout />, children: [{ path: '/notifications', element: <NotificationsPage /> }, { path: '/posts/:id', element: <h1>글 화면</h1> }] }]
@@ -20,6 +20,8 @@ function setup({ viewer = me as object | null, list = items, readStatus = 204 } 
     if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
     if (path === '/notifications/unread-count') return Response.json({ count: list.filter((n) => !n.read).length })
     if (path === '/notifications') return Response.json({ items: list, nextCursor: null })
+    if (path === '/posts/5') return Response.json({ id: 5 })
+    if (path === '/posts/6') return Response.json({ code: 'POST_NOT_FOUND', message: '없음' }, { status: 404 })
     if (path === '/notifications/read') {
       reads.push(JSON.parse(String(init.body)))
       return readStatus === 204 ? new Response(null, { status: 204 }) : Response.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: readStatus })
@@ -49,7 +51,16 @@ describe('알림', () => {
     const { router } = renderRoutes(routes, '/notifications')
     await userEvent.click(await screen.findByRole('link', { name: /안 읽음,\s*정리왕토끼님이 내 글에 댓글을 남겼어요/ }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/posts/5'))
+    expect(router.state.location.hash).toBe('#comment-31')
     expect(reads).toEqual([{ ids: [2] }])
+  })
+
+  it('대상 글이 삭제됐으면 옮기지 않고 알린다', async () => {
+    setup()
+    const { router } = renderRoutes(routes, '/notifications')
+    await userEvent.click(await screen.findByRole('link', { name: /정리왕토끼님이 내 글을 좋아해요/ }))
+    expect(await screen.findByText('삭제되었거나 볼 수 없는 글이에요')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/notifications')
   })
 
   it('모두 읽음은 전체를 읽음으로 바꾸고 알린다', async () => {

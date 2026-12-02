@@ -20,10 +20,9 @@ function setup({ me = member as object | null, pages = {} as Record<string, unkn
     if (path === '/auth/me') return me ? Response.json(me) : unauthorized()
     if (path === '/notifications/unread-count') return Response.json({ count: 0 })
     if (path === '/topics') return Response.json([{ id: 7, slug: 'development', name: '개발' }])
-    if (path === '/users/recommended') return Response.json([{ id: 3, nickname: '퀴즈만드는민서', bio: '문제 만드는 법', profileImageUrl: null, following: false }])
+    if (path === '/users/recommended') return Response.json([{ user: { id: 3, nickname: '퀴즈만드는민서', profileImageUrl: null, withdrawn: false }, bio: '문제 만드는 법', following: false }])
     if (path === '/posts') {
       requests.push(url.search)
-      if (url.searchParams.get('pinned')) return Response.json({ items: [post(1, { pinned: true })], nextCursor: null })
       const key = `${url.searchParams.get('feed')}:${url.searchParams.get('cursor') ?? ''}`
       return Response.json(pages[key] ?? { items: [], nextCursor: null })
     }
@@ -34,13 +33,12 @@ function setup({ me = member as object | null, pages = {} as Record<string, unkn
 afterEach(() => vi.unstubAllGlobals())
 
 describe('홈', () => {
-  it('고정 글을 위에 두고 목록에서는 빼며 더 보기로 다음 글을 붙인다', async () => {
-    setup({ pages: { 'all:': { items: [post(1), post(2)], nextCursor: '2' }, 'all:2': { items: [post(3)], nextCursor: null } } })
+  it('서버가 고정한 글에 고정 표시를 붙이고 더 보기로 다음 글을 붙인다', async () => {
+    setup({ pages: { 'all:': { items: [post(1, { pinned: true }), post(2)], nextCursor: '2' }, 'all:2': { items: [post(3)], nextCursor: null } } })
     renderRoutes(routes, '/')
-    const pinned = await screen.findByRole('list', { name: '운영자 고정 글' })
-    expect(within(pinned).getByText('고정 글')).toBeInTheDocument()
-    await screen.findByRole('link', { name: '글 2' })
-    expect(screen.getAllByRole('link', { name: '글 1' })).toHaveLength(1)
+    const card = (await screen.findByRole('link', { name: '글 1' })).closest('article')!
+    expect(within(card).getByText('고정 글')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: '글 2' }).closest('article')!).queryByText('고정 글')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '글 더 보기' }))
     expect(await screen.findByRole('link', { name: '글 3' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '글 더 보기' })).not.toBeInTheDocument()
