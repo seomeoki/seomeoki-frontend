@@ -58,10 +58,13 @@ describe('수정 이력', () => {
   })
 
   it('되돌리기에 실패하면 알리고 이력에 머문다', async () => {
-    setup({ revert: () => Response.json({ code: 'WIKI_CONFLICT', message: '충돌', current: rev(4) }, { status: 409 }) })
-    const { router } = renderRoutes(routes, '/wiki/맞춤-지침/history')
+    const sent = setup({ revert: () => Response.json({ code: 'WIKI_CONFLICT', message: '충돌', current: rev(4) }, { status: 409 }) })
+    const { router, client } = renderRoutes(routes, '/wiki/맞춤-지침/history')
     await userEvent.click(await screen.findByRole('button', { name: '2판으로 되돌리기' }))
+    client.setQueryData(['wiki', '맞춤-지침'], doc({ revisionNo: 4 }))
+    await screen.findByText('4번 고쳤어요')
     await userEvent.click(await screen.findByRole('button', { name: '되돌리기' }))
+    expect(sent).toEqual([{ revisionNo: 2, baseRevisionNo: 3 }])
     expect(await screen.findByText(/그사이 다른 사람이 문서를 고쳤어요/)).toBeInTheDocument()
     expect(router.state.location.pathname).toContain('/history')
   })

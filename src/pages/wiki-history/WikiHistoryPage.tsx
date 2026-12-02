@@ -42,21 +42,21 @@ function useRevert(doc: WikiDocument) {
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
-  const [target, setTarget] = useState<Revision | { revisionNo: number; editor: null } | null>(null)
+  const [target, setTarget] = useState<(Pick<Revision, 'revisionNo' | 'editor'> & { baseRevisionNo: number }) | null>(null)
   const [pending, setPending] = useState(false)
   const canRevert = !doc.locked || me?.role === 'ADMIN'
 
-  function ask(revision: Revision | { revisionNo: number; editor: null }) {
+  function ask(revision: Revision) {
     if (!me) return requestLogin('되돌리려면 로그인해 주세요')
     if (me.status === 'RESTRICTED') return toast({ kind: 'error', message: '계정이 제한되어 지금은 되돌릴 수 없어요. 제한 사유는 알림에서 볼 수 있어요' })
-    setTarget(revision)
+    setTarget({ revisionNo: revision.revisionNo, editor: revision.editor, baseRevisionNo: doc.revisionNo })
   }
 
   async function run() {
     if (!target) return
     setPending(true)
     try {
-      const saved = await revertWiki(doc.slug, target.revisionNo, doc.revisionNo)
+      const saved = await revertWiki(doc.slug, target.revisionNo, target.baseRevisionNo)
       queryClient.setQueryData(wikiKey(doc.slug), saved)
       await queryClient.invalidateQueries({ queryKey: ['wiki'] })
       toast({ kind: 'success', message: `${target.revisionNo}판으로 되돌렸어요` })
