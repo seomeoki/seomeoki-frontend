@@ -19,7 +19,8 @@ const sections = {
 } as const
 type Section = keyof typeof sections
 
-const WIDE = '(min-width: 768px)'
+// 표가 많아 앱의 왼쪽 메뉴와 함께 들어가는 너비부터 연다
+const WIDE = '(min-width: 1024px)'
 
 function useWide() {
   const [wide, setWide] = useState(() => window.matchMedia?.(WIDE).matches ?? true)

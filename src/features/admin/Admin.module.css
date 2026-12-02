@@ -210,3 +210,11 @@
   font: 600 14px/20px var(--font-sans);
   color: var(--color-text-brand);
 }
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.tableWrap .table {
+  min-width: 560px;
+}

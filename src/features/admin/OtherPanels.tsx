@@ -152,12 +152,12 @@ function TaxonomyList({ kind }: { kind: TaxonomyKind }) {
       {list.isPending ? <p className={styles.muted} role="status">불러오는 중이에요</p>
         : list.isError ? <div role="alert"><p className={styles.error}>{noun}를 불러오지 못했어요</p><Button variant="secondary" onClick={() => list.refetch()}>다시 시도</Button></div>
           : (
-            <table className={styles.table}>
+            <div className={styles.tableWrap}><table className={styles.table}>
               <thead><tr><th>이름</th><th>영문 이름</th><th>순서</th><th>상태</th><th>바꾸기</th></tr></thead>
               <tbody>
                 {list.data.map((item) => <TaxonomyRow key={item.id} item={item} onChange={(p) => change(item, p)} onTurnOff={() => setTurningOff(item)} />)}
               </tbody>
-            </table>
+            </table></div>
           )}
       <ConfirmModal
         open={turningOff !== null}
@@ -296,7 +296,7 @@ export function SearchLogsPanel() {
         : logs.isError ? <div role="alert"><p className={styles.error}>검색어를 불러오지 못했어요</p><Button variant="secondary" onClick={() => logs.refetch()}>다시 시도</Button></div>
           : logs.data.length === 0 ? <p className={styles.muted}>결과 없는 검색어가 없어요</p>
             : (
-              <table className={styles.table}>
+              <div className={styles.tableWrap}><table className={styles.table}>
                 <thead><tr><th>검색어</th><th>횟수</th><th>마지막 검색</th></tr></thead>
                 <tbody>
                   {logs.data.map((l) => (
@@ -307,7 +307,7 @@ export function SearchLogsPanel() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
     </section>
   )
