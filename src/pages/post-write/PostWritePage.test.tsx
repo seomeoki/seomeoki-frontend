@@ -1,0 +1,173 @@
+import { cleanup, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppLayout } from '../../app/layout/AppLayout'
+import { mockApi, renderRoutes, unauthorized } from '../../test/render'
+import PostEditPage from '../post-edit/PostEditPage'
+import PostWritePage from './PostWritePage'
+
+const me = { id: 1, nickname: '나', bio: null, profileImageUrl: null, role: 'MEMBER', status: 'ACTIVE', onboarded: true }
+const topics = [{ id: 1, slug: 'study', name: '공부' }, { id: 7, slug: 'development', name: '개발' }]
+const tools = [{ id: 3, slug: 'chatgpt', name: 'ChatGPT' }]
+const detail = (extra: object = {}) => ({
+  id: 30, type: 'STORY', title: '제목', body: '본문', topicId: null, tools: [], author: { id: 1, nickname: '나', profileImageUrl: null, withdrawn: false },
+  tags: ['영어'], imageUrls: [], usedRecipe: null, recipe: null, acceptedCommentId: null, likeCount: 0, commentCount: 0, saveCount: 0,
+  pinned: false, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', viewer: null, ...extra,
+})
+
+const routes = [{
+  element: <AppLayout />,
+  children: [
+    { path: '/write', element: <PostWritePage /> },
+    { path: '/posts/:id/edit', element: <PostEditPage /> },
+    { path: '/posts/:id', element: <p>글 상세 화면</p> },
+    { path: '/login', element: <p>로그인 화면</p> },
+  ],
+}]
+
+type Setup = { viewer?: object | null; create?: (body: Record<string, unknown>) => Response }
+
+function setup({ viewer = me, create }: Setup = {}) {
+  const sent: Record<string, unknown>[] = []
+  mockApi((url, init) => {
+    const path = url.pathname.replace('/api/v1', '')
+    const method = init.method ?? 'GET'
+    if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
+    if (path === '/notifications/unread-count') return Response.json({ count: 0 })
+    if (path === '/topics') return Response.json(topics)
+    if (path === '/tools') return Response.json(tools)
+    if (path.endsWith('/tried') || path === '/users/me/saves') return Response.json({ items: [], nextCursor: null })
+    if (path === '/posts' && method === 'POST') {
+      const body = JSON.parse(String(init.body))
+      sent.push(body)
+      return create ? create(body) : Response.json(detail({ id: 31 }), { status: 201 })
+    }
+    if (path === '/posts/30' && method === 'GET') return Response.json(detail())
+    if (path === '/posts/40' && method === 'GET') return Response.json(detail({ id: 40, author: { id: 9, nickname: '남', profileImageUrl: null, withdrawn: false } }))
+    if (path === '/posts/30' && method === 'PATCH') {
+      sent.push(JSON.parse(String(init.body)))
+      return Response.json(detail())
+    }
+  })
+  return sent
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('글쓰기', () => {
+  it('유형을 고르면 그 유형의 양식이 열리고 필수 항목이 비면 첫 칸으로 포커스를 옮긴다', async () => {
+    const sent = setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write')
+    await user.click(await screen.findByRole('radio', { name: /^레시피/ }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    expect(screen.getByRole('heading', { name: '레시피 쓰기' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '게시' }))
+    expect(screen.getByText('제목을 적어 주세요')).toBeInTheDocument()
+    expect(screen.getByText('결과 예시를 이미지, 글, 링크 중 하나 이상 넣어 주세요')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('textbox', { name: '제목' })).toHaveFocus())
+    expect(sent).toEqual([])
+  })
+
+  it('검색에서 넘어온 질문은 유형과 제목을 채우고 게시하면 상세로 간다', async () => {
+    const sent = setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write?type=QUESTION&title=%EC%97%91%EC%85%80')
+    expect(await screen.findByRole('textbox', { name: '제목' })).toHaveValue('엑셀')
+    await user.type(screen.getByRole('textbox', { name: '무엇이 막혔나요' }), '수식 오류가 나요')
+    await user.selectOptions(screen.getByRole('combobox', { name: '주제' }), '1')
+    await user.selectOptions(screen.getByRole('combobox', { name: '도구 1' }), '3')
+    await user.type(screen.getByRole('textbox', { name: '태그 (선택)' }), '#엑셀{Enter}')
+    await user.click(screen.getByRole('button', { name: '게시' }))
+    expect(await screen.findByText('글 상세 화면')).toBeInTheDocument()
+    expect(sent[0]).toMatchObject({ type: 'QUESTION', title: '엑셀', body: '수식 오류가 나요', topicId: 1, tools: [{ toolId: 3 }], tags: ['엑셀'] })
+    expect(await screen.findByText('질문을 게시했어요')).toBeInTheDocument()
+  })
+
+  it('주제별 공간에서 넘어오면 고른 유형에 주제를 채운다', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write?topic=development')
+    await user.click(await screen.findByRole('radio', { name: /^팁/ }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    expect(screen.getByRole('combobox', { name: '주제 (선택)' })).toHaveValue('7')
+  })
+
+  it('인증 키처럼 보이면 묻고 그대로 올리면 confirm을 붙여 보낸다', async () => {
+    const sent = setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write?type=STORY')
+    await user.type(await screen.findByRole('textbox', { name: '내용' }), 'sk-abcdefghijklmnopqrstuv')
+    await user.click(screen.getByRole('button', { name: '게시' }))
+    expect(screen.getByText('1번째 줄에 인증 키처럼 보이는 값이 있어요', { exact: false })).toBeInTheDocument()
+    expect(sent).toEqual([])
+    await user.click(screen.getByRole('button', { name: '그대로 올리기' }))
+    await waitFor(() => expect(sent[0]).toMatchObject({ confirm: true }))
+  })
+
+  it('새 회원 제한과 서버 입력 오류를 알맞은 자리에 보여 준다', async () => {
+    let limit = true
+    setup({
+      create: () => limit
+        ? Response.json({ code: 'NEW_MEMBER_POST_LIMIT', message: '내일 다시 쓸 수 있어요.', fieldErrors: [] }, { status: 429 })
+        : Response.json({ code: 'INVALID_INPUT', message: '입력값', fieldErrors: [{ field: 'title', message: '공백일 수 없습니다' }] }, { status: 400 }),
+    })
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write?type=STORY')
+    await user.type(await screen.findByRole('textbox', { name: '내용' }), '처음 써 봐요')
+    await user.click(screen.getByRole('button', { name: '게시' }))
+    expect(await screen.findByText('새 회원은 하루에 글 3개까지 쓸 수 있어요')).toBeInTheDocument()
+
+    limit = false
+    await user.click(screen.getByRole('button', { name: '게시' }))
+    expect(await screen.findByText('공백일 수 없습니다')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('처음 써 봐요')
+  })
+
+  it('쓰는 내용은 임시 저장되고 다시 들어오면 이어서 쓸 수 있다', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write?type=TIP')
+    await user.type(await screen.findByRole('textbox', { name: '내용' }), '회의록은 표로')
+    expect(await screen.findByText(/임시 저장함/, {}, { timeout: 2000 })).toBeInTheDocument()
+
+    cleanup()
+    renderRoutes(routes, '/write')
+    expect(await screen.findByText('임시 저장한 글이 있어요')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '이어서 쓰기' }))
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('회의록은 표로')
+  })
+
+  it('방문자가 주소로 들어오면 로그인 화면으로 보낸다', async () => {
+    setup({ viewer: null })
+    renderRoutes(routes, '/write?type=STORY')
+    expect(await screen.findByText('로그인 화면')).toBeInTheDocument()
+    expect(sessionStorage.getItem('seomeoki.loginReturnTo')).toBe('/write?type=STORY')
+  })
+})
+
+describe('글 수정', () => {
+  it('기존 값을 채우고 유형은 바꿀 수 없으며 저장하면 PATCH로 보낸다', async () => {
+    const sent = setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/posts/30/edit')
+    expect(await screen.findByRole('heading', { name: '이야기 고치기' })).toBeInTheDocument()
+    const body = screen.getByRole('textbox', { name: '내용' })
+    expect(body).toHaveValue('본문')
+    await user.type(body, ' 더함')
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByText('글 상세 화면')).toBeInTheDocument()
+    expect(sent[0]).toMatchObject({ title: '제목', body: '본문 더함', tags: ['영어'] })
+    expect(sent[0].type).toBeUndefined()
+  })
+
+  it('작성자가 아니면 고칠 수 없다고 알린다', async () => {
+    setup()
+    renderRoutes(routes, '/posts/40/edit')
+    expect(await screen.findByRole('heading', { name: '글을 쓴 사람만 고칠 수 있어요' })).toBeInTheDocument()
+  })
+})
