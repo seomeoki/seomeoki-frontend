@@ -11,6 +11,7 @@ export type Report = {
   targetId: number
   targetTitle: string | null
   targetSlug: string | null
+  targetPath?: string | null
   reason: ReportReason
   urgent: boolean
   detail: string | null

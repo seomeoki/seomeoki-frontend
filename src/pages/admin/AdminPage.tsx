@@ -6,7 +6,7 @@ import { HiddenPostsPanel, PinsPanel } from '../../features/admin/PostPanels'
 import { ReportsPanel } from '../../features/admin/ReportsPanel'
 import { SearchLogsPanel, TaxonomyPanel, UsersPanel, WikiPanel } from '../../features/admin/OtherPanels'
 import styles from '../../features/admin/Admin.module.css'
-import { buttonClass } from '../../shared/ui'
+import { Button, buttonClass } from '../../shared/ui'
 
 const sections = {
   reports: { label: '신고 처리', Panel: ReportsPanel },
@@ -35,13 +35,21 @@ function useWide() {
 }
 
 export default function AdminPage() {
-  const { data: me, isPending } = useMe()
+  const { data: me, isPending, isError, refetch } = useMe()
   const [params] = useSearchParams()
   const wide = useWide()
   const tab = (params.get('tab') ?? 'reports') as Section
-  const current = sections[tab] ?? sections.reports
+  const current = Object.hasOwn(sections, tab) ? sections[tab] : sections.reports
 
   if (isPending) return <p className={styles.muted} role="status">불러오는 중이에요</p>
+  if (isError) {
+    return (
+      <section className={styles.state} role="alert">
+        <h1 className="text-headline">로그인 상태를 확인하지 못했어요</h1>
+        <Button variant="secondary" onClick={() => refetch()}>다시 시도</Button>
+      </section>
+    )
+  }
   if (!me) return <LoginRequired title="운영자로 로그인해 주세요" description="운영 화면은 운영자만 볼 수 있어요" />
   if (me.role !== 'ADMIN' || me.status !== 'ACTIVE') {
     return (
@@ -67,7 +75,7 @@ export default function AdminPage() {
   }
   const Panel = current.Panel
   return (
-    <div className={styles.layout}>
+    <div className={styles.layout} data-admin-page>
       <title>{`${current.label} | 써머키 운영`}</title>
       <nav className={styles.nav} aria-label="운영 메뉴">
         <span className={styles.navTitle}>운영</span>

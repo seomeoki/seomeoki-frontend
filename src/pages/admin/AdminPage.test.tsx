@@ -49,6 +49,17 @@ describe('운영 접근', () => {
     expect(await screen.findByText('운영자로 로그인해 주세요')).toBeInTheDocument()
   })
 
+  it('운영자 인증 조회가 실패하면 로그인 대신 재시도로 권한을 확인한다', async () => {
+    let available = false
+    setup({ extra: (path) => path === '/auth/me' && !available ? new Response(null, { status: 503 }) : undefined })
+    renderRoutes(routes, '/admin')
+    expect(await screen.findByRole('heading', { name: '로그인 상태를 확인하지 못했어요' })).toBeInTheDocument()
+    expect(screen.queryByText('운영자로 로그인해 주세요')).not.toBeInTheDocument()
+    available = true
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(await screen.findByRole('navigation', { name: '운영 메뉴' })).toBeInTheDocument()
+  })
+
   it('좁은 화면에서는 넓은 화면에서 열어 달라고 안내한다', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     setup()
@@ -76,6 +87,23 @@ describe('신고 처리', () => {
     expect(await screen.findByText('이 내용을 숨길까요?')).toBeInTheDocument()
     await userEvent.click(screen.getAllByRole('button', { name: '숨기기' }).at(-1)!)
     await waitFor(() => expect(sent).toContainEqual({ path: '/admin/reports/1', method: 'PATCH', body: { action: 'HIDE', actionReason: '개인정보가 보여요' } }))
+  })
+
+  it.each(['/posts/8#comment-21', '/wiki/example#comment-21'])('댓글 원문 %s를 열 수 있고 숨김 처리 후 조회를 갱신한다', async (targetPath) => {
+    const comment = report(5, { targetType: 'COMMENT', targetId: 21, targetTitle: '신고된 댓글', targetPath })
+    setup({ extra: (path) => path === '/admin/reports' ? Response.json({ items: [comment], nextCursor: null }) : undefined })
+    const { client } = renderRoutes(routes, '/admin')
+    const commentKey = ['comments', targetPath.includes('/wiki/') ? 'example' : 8]
+    client.setQueryData(commentKey, [])
+    expect(await screen.findByRole('link', { name: '신고된 댓글' })).toHaveAttribute('href', targetPath)
+    await userEvent.click(screen.getByRole('button', { name: '신고된 댓글 처리하기' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('link', { name: '원문을 새 탭에서 보기' })).toHaveAttribute('href', targetPath)
+    await userEvent.click(within(dialog).getByLabelText('숨김'))
+    await userEvent.type(within(dialog).getByLabelText('조치 사유'), '운영 확인')
+    await userEvent.click(within(dialog).getByRole('button', { name: '숨기기' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: '이 내용을 숨길까요?' })).getByRole('button', { name: '숨기기' }))
+    await waitFor(() => expect(client.getQueryState(commentKey)?.isInvalidated).toBe(true))
   })
 
   it('이미 처리된 신고면 알리고 목록을 다시 불러온다', async () => {

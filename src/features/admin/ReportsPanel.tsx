@@ -10,11 +10,15 @@ import styles from './Admin.module.css'
 
 const stamp = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 
-const targetLink = (r: Report) =>
-  r.targetType === 'POST' ? `/posts/${r.targetId}`
-    : r.targetType === 'WIKI' && r.targetSlug ? `/wiki/${encodeURIComponent(r.targetSlug)}`
-      : r.targetType === 'USER' && r.targetTitle ? `/users/${encodeURIComponent(r.targetTitle)}`
-        : null
+function targetLink(report: Report) {
+  if (report.targetPath !== undefined) {
+    return report.targetPath && /^\/(posts|wiki|users)\//.test(report.targetPath) ? report.targetPath : null
+  }
+  if (report.targetType === 'POST') return `/posts/${report.targetId}`
+  if (report.targetType === 'WIKI' && report.targetSlug) return `/wiki/${encodeURIComponent(report.targetSlug)}`
+  if (report.targetType === 'USER' && report.targetTitle) return `/users/${encodeURIComponent(report.targetTitle)}`
+  return null
+}
 
 const actionVerb: Record<ReportAction, string> = {
   REQUEST_EDIT: '수정 요청 보내기',
@@ -78,6 +82,7 @@ export function ReportsPanel() {
 function HandleReport({ report, onClose }: { report: Report; onClose: () => void }) {
   const queryClient = useQueryClient()
   const toast = useToast()
+  const link = targetLink(report)
   const [action, setAction] = useState<ReportAction>()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string>()
@@ -100,6 +105,7 @@ function HandleReport({ report, onClose }: { report: Report; onClose: () => void
       await handleReport(report.id, action, reason.trim())
       await queryClient.invalidateQueries({ queryKey: ['admin'] })
       await queryClient.invalidateQueries({ queryKey: ['posts'] })
+      if (report.targetType === 'COMMENT' && action === 'HIDE') await queryClient.invalidateQueries({ queryKey: ['comments'] })
       if (report.targetType === 'POST') await queryClient.invalidateQueries({ queryKey: ['post', report.targetId] })
       toast({ kind: 'success', message: `${actionLabel[action]} 처리했어요` })
       onClose()
@@ -138,6 +144,7 @@ function HandleReport({ report, onClose }: { report: Report; onClose: () => void
       >
         <div className={styles.summary}>
           <p className="text-body-2-strong">{report.targetTitle ?? `${targetLabel[report.targetType]} ${report.targetId}`}</p>
+          {link && <Link to={link} target="_blank" rel="noopener" className={styles.textLink}>원문을 새 탭에서 보기</Link>}
           <p className={styles.muted}>{targetLabel[report.targetType]}, {reportReasonLabel[report.reason]}{report.detail ? `, ${report.detail}` : ''}</p>
         </div>
         <fieldset className={styles.reasons}>
