@@ -1,0 +1,117 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  margin-top: calc(-1 * var(--space-24));
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.feeds {
+  display: flex;
+}
+
+.feed {
+  min-width: 88px;
+  min-height: 48px;
+  padding: 0 var(--space-16);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font: 600 15px/20px var(--font-sans);
+  cursor: pointer;
+}
+
+.feed[aria-pressed='true'] {
+  border-bottom-color: var(--color-border-brand);
+  color: var(--color-text-primary);
+}
+
+.sorts {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-muted);
+}
+
+.sort {
+  min-width: 52px;
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-secondary);
+  font: 500 13px/16px var(--font-sans);
+  cursor: pointer;
+}
+
+.sort[aria-pressed='true'] {
+  background: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.feed:focus-visible,
+.sort:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.types {
+  display: flex;
+  gap: var(--space-8);
+  margin: 0 calc(-1 * var(--space-20));
+  padding: var(--space-12) var(--space-20) var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-48) var(--space-20) var(--space-32);
+  text-align: center;
+}
+
+.empty > svg {
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  color: var(--color-icon-secondary);
+}
+
+.description {
+  margin-bottom: var(--space-8);
+  font: 400 15px/24px var(--font-sans);
+  color: var(--color-text-secondary);
+}
+
+
+
+
+
+@media (min-width: 768px) {
+  .page {
+    margin-top: calc(-1 * var(--space-32));
+  }
+
+  .types {
+    margin: 0;
+    padding: var(--space-12) 0 var(--space-4);
+    flex-wrap: wrap;
+  }
+}
