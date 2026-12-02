@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { emptyForm, findSecrets, toRequest, validate } from './form'
+
+describe('글쓰기 양식', () => {
+  it('유형마다 필수 항목을 검사한다', () => {
+    expect(Object.keys(validate(emptyForm('STORY')))).toEqual(['body'])
+    expect(Object.keys(validate(emptyForm('QUESTION'))).sort()).toEqual(['body', 'title', 'tools', 'topic'])
+    expect(Object.keys(validate({ ...emptyForm('RESULT'), body: '만들었어요' }))).toEqual(['images'])
+    expect(validate({ ...emptyForm('RESULT'), body: '여기 https://example.com' })).toEqual({})
+    expect(Object.keys(validate(emptyForm('RECIPE'))).sort()).toEqual(['difficulty', 'prompt', 'resultText', 'summary', 'title', 'tools', 'topic'])
+  })
+
+  it('비운 선택 항목은 보내지 않고 개발 주제가 아니면 개발 단계를 뺀다', () => {
+    const form = { ...emptyForm('RECIPE'), title: '제목', topicId: 1, tools: [{ toolId: 2, modelName: '' }, { toolId: null, modelName: 'x' }] }
+    form.recipe = { ...form.recipe, summary: '소개', difficulty: 'BEGINNER', devStage: 'TEST', prompt: 'p', steps: ['a', ' '], resultText: '결과' }
+    const body = toRequest(form, false, false)
+    expect(body.tools).toEqual([{ toolId: 2, modelName: undefined }])
+    expect(body.recipe).toMatchObject({ devStage: undefined, steps: ['a'], resultLink: undefined })
+    expect(body.body).toBeUndefined()
+    expect(toRequest(form, true, true).type).toBeUndefined()
+  })
+
+  it('인증 키처럼 보이는 줄을 찾는다', () => {
+    expect(findSecrets({ ...emptyForm('STORY'), body: '안녕\nsk-abcdefghijklmnopqrstu' })).toEqual([{ field: 'body', message: '2번째 줄에 인증 키처럼 보이는 값이 있어요' }])
+  })
+})
