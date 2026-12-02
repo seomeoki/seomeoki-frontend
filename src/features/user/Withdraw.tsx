@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, History, TriangleAlert } from 'lucide-react'
-import { useNavigate } from 'react-router'
+import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
 import { fetchMe, meQueryKey, type Me } from '../auth'
 import { api } from '../../shared/api'
 import { Button, Checkbox, ConfirmModal, Radio, iconButtonClass, useToast } from '../../shared/ui'
@@ -25,6 +25,14 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
   const [confirming, setConfirming] = useState(false)
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
+  const mounted = useRef(true)
+  const finished = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+  useBlocker(() => pending && !finished.current)
+  useBeforeUnload((event) => { if (pending && !finished.current) event.preventDefault() })
 
   function next() {
     if (!handling) return setError('내가 쓴 글을 어떻게 할지 골라 주세요')
@@ -35,6 +43,7 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
   }
 
   function leave(viewer: Me | null, success: boolean) {
+    finished.current = true
     queryClient.clear()
     queryClient.setQueryData(meQueryKey, viewer)
     toast(success
@@ -45,6 +54,7 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
 
   async function sameAccount() {
     const viewer = await fetchMe()
+    if (!mounted.current) return false
     if (viewer?.id === userId) return true
     leave(viewer, false)
     return false
@@ -118,8 +128,9 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
         kind="destructive"
         title="정말 탈퇴할까요?"
         body={`${handling === 'DELETE' ? '작성한 글은 삭제되고' : '내 글은 익명으로 남고'} 프로필 정보와 소셜 계정 연결이 지워져요. 같은 계정으로 다시 가입해도 이전 기록은 돌아오지 않아요.`}
-        confirmLabel="탈퇴하기"
+        confirmLabel={pending ? '탈퇴 처리 중' : '탈퇴하기'}
         loading={pending}
+        cancelDisabled={pending}
         onConfirm={withdraw}
         onCancel={() => setConfirming(false)}
       />

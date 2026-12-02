@@ -69,6 +69,7 @@ type ConfirmModalProps = {
   confirmLabel: string
   cancelLabel?: string
   loading?: boolean
+  cancelDisabled?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
@@ -80,17 +81,17 @@ const kindIcon: Record<ConfirmKind, ReactNode> = {
 }
 
 // 되돌리기 어려운 행동 전에 묻는다. 처음 포커스는 취소 단추에 둔다
-export function ConfirmModal({ open, kind = 'default', title, body, address, confirmLabel, cancelLabel = '취소', loading, onConfirm, onCancel }: ConfirmModalProps) {
+export function ConfirmModal({ open, kind = 'default', title, body, address, confirmLabel, cancelLabel = '취소', loading, cancelDisabled = false, onConfirm, onCancel }: ConfirmModalProps) {
   return (
     <Modal
       open={open}
-      onClose={onCancel}
+      onClose={() => { if (!cancelDisabled) onCancel() }}
       title={title}
       icon={kindIcon[kind]}
       className={styles[kind]}
       actions={
         <>
-          <Button variant="secondary" onClick={onCancel} data-autofocus>{cancelLabel}</Button>
+          <Button variant="secondary" onClick={onCancel} disabled={cancelDisabled} data-autofocus>{cancelLabel}</Button>
           <Button onClick={onConfirm} loading={loading}>{confirmLabel}</Button>
         </>
       }
