@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Check, Clock, ExternalLink, TriangleAlert, X } from 'lucide-react'
+import { Check, Clock, ExternalLink, Link2, TriangleAlert, X } from 'lucide-react'
+import { Link } from 'react-router'
 import { recordCopy, type Recipe } from '../post/detail'
 import { copyText } from '../../shared/lib/clipboard'
 import { monthDay } from '../../shared/lib/time'
@@ -51,6 +52,15 @@ export function RecipeView({ postId, recipe, imageUrls, loggedIn, preview }: Pro
           <Clock aria-hidden />
           {monthDay(recipe.verifiedAt)}에 확인함
         </p>
+      )}
+
+      {recipe.sourceRecipe && (
+        <div className={styles.source}>
+          <span><Link2 aria-hidden />고쳐 쓴 원본</span>
+          {recipe.sourceRecipe.deleted ? <p>원본 레시피가 삭제됐어요</p>
+            : preview ? <strong>{recipe.sourceRecipe.title}</strong>
+            : <Link to={`/posts/${recipe.sourceRecipe.id}`}>{recipe.sourceRecipe.title}</Link>}
+        </div>
       )}
 
       <div className={styles.tried}>

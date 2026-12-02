@@ -13,10 +13,11 @@ import { useSavedPosts, useUserTried } from '../../user'
 import { devStageLabel, postKey, type DevStage, type Recipe } from '../detail'
 import { difficultyLabel, postTypeLabel, type Difficulty, type PostType } from '../types'
 import {
-  FIELD_ORDER, LIMITS, clearDraft, createPost, fieldLabel, findSecrets, isBlank, saveDraft, serverField, updatePost, validate,
+  FIELD_ORDER, LIMITS, clearDraft, createPost, fieldLabel, findSecrets, isBlank, modelErrors, saveDraft, serverField, updatePost, validate,
   type FormErrors, type PostForm as Form, type RecipeFields,
 } from './form'
 import { ImagesField, PromptField, StepsField, TagInput, ToolsField } from './fields'
+import { SourceRecipeField } from './SourceRecipeField'
 import styles from './PostForm.module.css'
 
 const writeTitle: Record<PostType, string> = { STORY: '이야기 쓰기', TIP: '팁 쓰기', RECIPE: '레시피 쓰기', QUESTION: '질문하기', RESULT: '결과물 올리기' }
@@ -74,6 +75,10 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
     setErrors((e) => {
       const next = { ...e }
       for (const key of Object.keys(patch)) delete next[key === 'topicId' ? 'topic' : key === 'imageUrls' ? 'images' : key]
+      if (patch.tools && Object.keys(e).some((key) => key.startsWith('model-'))) {
+        for (const key of Object.keys(e)) if (key.startsWith('model-')) delete next[key]
+        Object.assign(next, modelErrors(patch.tools))
+      }
       return next
     })
   }
@@ -157,6 +162,7 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
     const codeField: Record<string, string> = {
       TOPIC_REQUIRED: 'topic', TOPIC_NOT_FOUND: 'topic', TOOL_REQUIRED: 'tools', TOOL_NOT_FOUND: 'tools', RESULT_EXAMPLE_REQUIRED: 'resultText',
       USED_RECIPE_NOT_FOUND: 'usedRecipe', INVALID_IMAGE_URL: 'images', RECIPE_REQUIRED: 'summary',
+      INVALID_SOURCE_RECIPE: 'sourceRecipe', MODEL_NAME_REQUIRED: `model-${Math.max(0, form.tools.findIndex((tool) => tool.toolId !== null))}`,
     }
     const found: FormErrors = {}
     if (codeField[error.code]) found[codeField[error.code]] = error.message
@@ -219,7 +225,10 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
           />
 
           {t === 'RECIPE' && (
-            <Textarea id="summary" label="한 줄 소개" rows={2} maxLength={LIMITS.summary} showCounter value={r.summary} onChange={(e) => setRecipe({ summary: e.target.value })} error={errors.summary} helper="목록과 공유 미리보기에 보여요" />
+            <>
+              <Textarea id="summary" label="한 줄 소개" rows={2} maxLength={LIMITS.summary} showCounter value={r.summary} onChange={(e) => setRecipe({ summary: e.target.value })} error={errors.summary} helper="목록과 공유 미리보기에 보여요" />
+              <SourceRecipeField value={r.sourceRecipe ?? null} postId={postId} error={errors.sourceRecipe} onChange={(sourceRecipe) => setRecipe({ sourceRecipe })} />
+            </>
           )}
 
           {t === 'RESULT' && (
@@ -250,7 +259,7 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
             error={errors.topic}
           />
 
-          <ToolsField rows={form.tools} tools={tools} required={required} onChange={(rows) => set({ tools: rows })} error={errors.tools} />
+          <ToolsField rows={form.tools} tools={tools} required={required} requireModel={t === 'RECIPE'} onChange={(rows) => set({ tools: rows })} errors={errors} />
 
           {t === 'RECIPE' && (
             <>
@@ -340,10 +349,10 @@ function Preview({ form, devTopic }: { form: Form; devTopic: boolean }) {
         summary: r.summary, difficulty: (r.difficulty || 'BEGINNER') as Difficulty, devStage: devTopic && r.devStage ? r.devStage : null,
         prerequisites: r.prerequisites || null, prompt: r.prompt, steps: r.steps.filter((s) => s.trim()), resultText: r.resultText || null,
         resultLink: r.resultLink || null, troubleshooting: r.troubleshooting || null, verifiedAt: null, staleStatus: 'NORMAL', hasRiskyCommand: false,
-        tried: { successCount: 0, failCount: 0, lastSuccessAt: null },
+        tried: { successCount: 0, failCount: 0, lastSuccessAt: null }, sourceRecipe: r.sourceRecipe ?? null,
       }
     : null
-  const isEmpty = !form.title.trim() && !form.body.trim() && !r.prompt.trim()
+  const isEmpty = !form.title.trim() && !form.body.trim() && !r.prompt.trim() && !r.sourceRecipe
 
   if (isEmpty) return <p className={styles.help}>아직 미리 볼 내용이 없어요. 작성 탭에서 내용을 적어 주세요</p>
 
