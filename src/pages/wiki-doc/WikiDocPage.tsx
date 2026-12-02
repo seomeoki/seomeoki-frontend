@@ -1,20 +1,17 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronRight, Clock, Flag, History, Link2, LoaderCircle, Lock, Pencil, TriangleAlert } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useLoginPrompt, useMe } from '../../features/auth'
 import { CommentSection } from '../../features/comment/CommentSection'
-import { postTypeLabel, type PostSummary } from '../../features/post/types'
+import { postTypeLabel } from '../../features/post/types'
 import { copyLink } from '../../features/reaction/share'
 import { MoreMenu } from '../../features/reaction/ReactionBar'
 import { ReportModal } from '../../features/report/ReportModal'
-import type { SearchResponse } from '../../features/search/api'
-import { useTools } from '../../features/topic/api'
-import { editorName, fullDate, needsRecheck, useWikiDoc, wikiKindLabel, wikiPath, type WikiDocument } from '../../features/wiki/api'
+import { editorName, fullDate, needsRecheck, useWikiDoc, useWikiRelatedPosts, wikiKindLabel, wikiPath, type WikiDocument } from '../../features/wiki/api'
 import { SourceManager } from '../../features/wiki/SourceManager'
 import { extractToc } from '../../features/wiki/toc'
 import styles from './WikiDocPage.module.css'
-import { api, ApiError, type CursorPage } from '../../shared/api'
+import { ApiError } from '../../shared/api'
 import { Markdown } from '../../shared/markdown/Markdown'
 import { Button, Modal, Tag, buttonClass, useToast } from '../../shared/ui'
 import NotFoundPage from '../not-found/NotFoundPage'
@@ -162,7 +159,7 @@ function DocView({ doc }: { doc: WikiDocument }) {
         )}
       </section>
 
-      <RelatedPosts title={doc.title} exclude={new Set(doc.sources.map((s) => s.postId))} />
+      <RelatedPosts slug={doc.slug} />
 
       <CommentSection postId={{ wikiSlug: doc.slug }} postAuthorId={null} question={false} acceptedCommentId={null} placeholder="이 문서에 대한 의견이나 고칠 점을 남겨 주세요" />
 
@@ -212,28 +209,14 @@ function Toc({ items }: { items: { id: string; text: string; depth: number }[] }
   )
 }
 
-const RELATED_TYPES = new Set(['RECIPE', 'QUESTION'])
-
-// 제목과 이름이 같은 도구가 있으면 그 도구의 글, 없으면 제목으로 찾은 글. 레시피와 질문만 3개
-function RelatedPosts({ title, exclude }: { title: string; exclude: Set<number> }) {
-  const tools = useTools()
-  const tool = tools.data?.find((t) => t.name.toLowerCase() === title.toLowerCase())
-  const related = useQuery({
-    queryKey: ['wiki-related', title, tool?.slug ?? null, [...exclude].sort()],
-    enabled: tools.isSuccess || tools.isError,
-    queryFn: async ({ signal }) => {
-      const items = tool
-        ? (await api<CursorPage<PostSummary>>('/posts', { query: { tool: tool.slug, size: 20 }, signal })).items
-        : ((await api<SearchResponse>('/search', { query: { q: title, scope: 'POSTS', size: 20 }, signal })).posts?.items ?? [])
-      return items.filter((p) => RELATED_TYPES.has(p.type) && !exclude.has(p.id)).slice(0, 3)
-    },
-  })
+function RelatedPosts({ slug }: { slug: string }) {
+  const related = useWikiRelatedPosts(slug)
   if (related.isPending || related.isError || related.data.length === 0) return null
 
   return (
     <section className={styles.section} aria-labelledby="wiki-related">
       <h2 id="wiki-related" className="text-headline">관련 글</h2>
-      <p className={styles.muted}>{tool ? `${tool.name} 도구로 올라온 레시피와 질문이에요` : '이 문서와 관련된 레시피와 질문이에요'}</p>
+      <p className={styles.muted}>이 문서와 관련된 레시피와 질문이에요</p>
       <ul className={styles.list}>
         {related.data.map((p) => (
           <li key={p.id}>

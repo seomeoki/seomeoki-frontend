@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api, type CursorPage } from '../../shared/api'
-import type { Author, PostType } from '../post/types'
+import type { Author, PostSummary, PostType } from '../post/types'
 
 export type WikiKind = 'TOOL' | 'FEATURE' | 'CONCEPT' | 'METHODOLOGY' | 'TERM'
 
@@ -79,6 +79,13 @@ export const useRevisions = (slug: string) => useCursor<Revision>(['wiki', slug,
 
 export function useWikiDoc(slug: string) {
   return useQuery({ queryKey: wikiKey(slug), queryFn: ({ signal }) => api<WikiDocument>(apiPath(slug), { signal }), enabled: slug !== '' })
+}
+
+export function useWikiRelatedPosts(slug: string) {
+  return useQuery({
+    queryKey: [...wikiKey(slug), 'related-posts'],
+    queryFn: ({ signal }) => api<PostSummary[]>(`${apiPath(slug)}/related-posts`, { signal }),
+  })
 }
 
 export function fetchRevision(slug: string, no: number) {
