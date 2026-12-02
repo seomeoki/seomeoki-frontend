@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
 import { meQueryKey } from '../../features/auth'
-import { emptyForm } from '../../features/post/write/form'
+import { emptyForm, readDraft } from '../../features/post/write/form'
 import { mockApi, renderRoutes, unauthorized } from '../../test/render'
 import PostEditPage from '../post-edit/PostEditPage'
 import PostWritePage from './PostWritePage'
@@ -61,6 +61,54 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('글쓰기', () => {
+  it('상단 뒤로 가기를 취소하면 입력 위치를 지키고 나가기 선택 시 마지막 입력을 복원한다', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write')
+    await user.click(await screen.findByRole('radio', { name: /^이야기/ }))
+    await user.click(screen.getByRole('button', { name: '다음' }))
+    const body = screen.getByRole('textbox', { name: '내용' })
+    await user.type(body, '마지막 입력')
+    await user.click(screen.getByRole('button', { name: '뒤로 가기' }))
+    await user.click(screen.getByRole('button', { name: '계속 쓰기' }))
+    await waitFor(() => expect(body).toHaveFocus())
+    await user.type(body, '까지')
+    await user.click(screen.getByRole('button', { name: '뒤로 가기' }))
+    await user.click(screen.getByRole('button', { name: '나가기' }))
+    await user.click(await screen.findByRole('button', { name: '이어서 쓰기' }))
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('마지막 입력까지')
+  })
+
+  it('새로고침 직전의 입력과 비운 본문을 작성자 초안에 반영한다', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write?type=TIP')
+    const body = await screen.findByRole('textbox', { name: '내용' })
+    await user.type(body, '새로고침')
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+    expect(readDraft(me.id, 'TIP')?.form.body).toBe('새로고침')
+    await user.clear(body)
+    window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    expect(readDraft(me.id, 'TIP')).toBeNull()
+  })
+
+  it('기기 저장 실패 시 입력을 보존하고 명시적으로 선택해야 저장 없이 나간다', async () => {
+    setup()
+    const user = userEvent.setup()
+    const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('저장 공간 부족') })
+    try {
+      renderRoutes(routes, '/write?type=TIP')
+      const body = await screen.findByRole('textbox', { name: '내용' })
+      await user.type(body, '남겨 둘 입력')
+      await user.click(screen.getByRole('button', { name: '뒤로 가기' }))
+      await user.click(screen.getByRole('button', { name: '나가기' }))
+      expect(screen.getByRole('button', { name: '저장하지 않고 나가기' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: '계속 쓰기' }))
+      expect(body).toHaveValue('남겨 둘 입력')
+      expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false)
+    } finally { storage.mockRestore() }
+  })
+
   it('유형을 고르면 그 유형의 양식이 열리고 필수 항목이 비면 첫 칸으로 포커스를 옮긴다', async () => {
     const sent = setup()
     const user = userEvent.setup()

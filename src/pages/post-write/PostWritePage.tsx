@@ -39,7 +39,7 @@ export default function PostWritePage() {
       </div>
     )
   }
-  return <Writer key={me.id} me={me} />
+  return <Writer key={`${me.id}:${search}`} me={me} />
 }
 
 function Writer({ me }: { me: Me }) {
@@ -123,5 +123,8 @@ function FixedWriter({ me, type, prefill }: { me: Me; type: PostType; prefill: (
     const saved = !params.get('title') && !params.get('topic') ? readDraft(me.id, type) : null
     return { form: saved?.form ?? prefill(type), savedAt: saved?.savedAt }
   })
-  return <PostForm me={me} initial={start.form} savedAt={start.savedAt} onBack={() => navigate(-1)} />
+  return <PostForm me={me} initial={start.form} savedAt={start.savedAt} onBack={() => {
+    if (window.history.state?.idx > 0) navigate(-1)
+    else navigate('/write', { replace: true })
+  }} />
 }
