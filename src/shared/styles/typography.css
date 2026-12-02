@@ -1,0 +1,16 @@
+/* Figma 텍스트 스타일. 자간은 Figma의 퍼센트 값을 em으로 옮겼다 */
+.text-display { font: 700 40px/52px var(--font-sans); letter-spacing: -0.025em; }
+.text-title-1 { font: 700 32px/42px var(--font-sans); letter-spacing: -0.02em; }
+.text-title-2 { font: 700 24px/34px var(--font-sans); letter-spacing: -0.015em; }
+.text-title-3 { font: 600 20px/28px var(--font-sans); letter-spacing: -0.01em; }
+.text-headline { font: 600 17px/26px var(--font-sans); letter-spacing: -0.005em; }
+.text-body-1 { font: 400 17px/28px var(--font-sans); letter-spacing: -0.002em; }
+.text-body-1-strong { font: 600 17px/28px var(--font-sans); letter-spacing: -0.002em; }
+.text-body-2 { font: 400 15px/24px var(--font-sans); letter-spacing: -0.001em; }
+.text-body-2-strong { font: 600 15px/24px var(--font-sans); letter-spacing: -0.001em; }
+.text-label-1 { font: 600 15px/20px var(--font-sans); letter-spacing: -0.001em; }
+.text-label-2 { font: 500 13px/16px var(--font-sans); }
+.text-caption-1 { font: 400 13px/20px var(--font-sans); }
+.text-caption-2 { font: 400 12px/16px var(--font-sans); }
+.text-code-1 { font: 400 15px/24px var(--font-mono); }
+.text-code-2 { font: 400 13px/20px var(--font-mono); }

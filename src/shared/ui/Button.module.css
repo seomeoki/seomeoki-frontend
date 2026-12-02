@@ -1,0 +1,68 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: var(--size-touch-min);
+  padding: var(--space-12) var(--space-20);
+  border: 0;
+  border-radius: var(--radius-md);
+  font: 600 15px/20px var(--font-sans);
+  letter-spacing: -0.001em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.button svg {
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.primary {
+  background: var(--color-bg-brand);
+  color: var(--color-text-on-brand);
+}
+.primary:hover { background: var(--color-bg-brand-hover); }
+.primary:active { background: var(--color-bg-brand-pressed); }
+
+.secondary {
+  background: var(--color-bg-muted);
+  color: var(--color-text-primary);
+}
+.secondary:hover,
+.secondary:active { background: var(--color-bg-pressed); }
+
+.ghost {
+  background: transparent;
+  color: var(--color-text-primary);
+}
+.ghost:hover { background: var(--color-bg-muted); }
+.ghost:active { background: var(--color-bg-pressed); }
+.ghost:focus-visible { background: var(--color-bg-canvas); }
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  cursor: not-allowed;
+  color: var(--color-text-disabled);
+}
+.primary:disabled,
+.secondary:disabled { background: var(--color-bg-muted); }
+.ghost:disabled { background: transparent; }
+
+/* 로딩 중에는 눌리지 않지만 비활성 색으로 바꾸지 않는다 */
+.button[aria-busy='true'] {
+  cursor: progress;
+  color: inherit;
+}
+.primary[aria-busy='true'] { background: var(--color-bg-brand); color: var(--color-text-on-brand); }
+.secondary[aria-busy='true'] { background: var(--color-bg-muted); color: var(--color-text-primary); }
+.ghost[aria-busy='true'] { background: transparent; color: var(--color-text-primary); }
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
