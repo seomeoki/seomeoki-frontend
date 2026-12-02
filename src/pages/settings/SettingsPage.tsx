@@ -32,7 +32,7 @@ export default function SettingsPage() {
     )
   }
   // 탈퇴는 설정 안의 흐름이라 주소의 쿼리로 연다
-  if (params.get('step') === 'withdraw') return <Withdraw onCancel={() => setParams({})} />
+  if (params.get('step') === 'withdraw') return <Withdraw key={me.id} userId={me.id} onCancel={() => setParams({})} />
   // 저장해 닉네임이 바뀌면 새 값으로 처음부터 그린다
   return <ProfileForm key={profile.data.nickname} profile={profile.data} />
 }
@@ -63,7 +63,8 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const dirty = (nickname !== profile.nickname || bio !== (profile.bio ?? '') || imageUrl !== profile.profileImageUrl || !sameTools || !sameTopics)
 
   // 저장하지 않은 입력이 있으면 화면 이동과 탭 닫기를 막는다
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current &&
+    (currentLocation.pathname !== nextLocation.pathname || new URLSearchParams(nextLocation.search).get('step') === 'withdraw'))
   useBeforeUnload((event) => {
     if (dirty && !leaving.current) event.preventDefault()
   })

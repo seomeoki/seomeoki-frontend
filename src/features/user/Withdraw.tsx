@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, History, TriangleAlert } from 'lucide-react'
 import { useNavigate } from 'react-router'
-import { meQueryKey } from '../auth'
+import { fetchMe, meQueryKey, type Me } from '../auth'
 import { api } from '../../shared/api'
 import { Button, Checkbox, ConfirmModal, Radio, iconButtonClass, useToast } from '../../shared/ui'
 import styles from './Withdraw.module.css'
@@ -15,7 +15,7 @@ const choices: { value: PostHandling; label: string; text: string }[] = [
 ]
 
 // 설정 안의 탈퇴 흐름. 글 처리 방식과 위키 기여 안내를 확인받고 한 번 더 묻는다
-export function Withdraw({ onCancel }: { onCancel: () => void }) {
+export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () => void }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const toast = useToast()
@@ -33,18 +33,37 @@ export function Withdraw({ onCancel }: { onCancel: () => void }) {
     setConfirming(true)
   }
 
+  function leave(viewer: Me | null, success: boolean) {
+    queryClient.clear()
+    queryClient.setQueryData(meQueryKey, viewer)
+    toast(success
+      ? { kind: 'success', message: '탈퇴했어요. 그동안 함께해 주셔서 고마워요' }
+      : { kind: 'info', message: viewer ? '로그인 계정이 바뀌었어요. 탈퇴 결과를 확인할 수 없어요.' : '로그인이 종료됐어요. 탈퇴 결과를 확인할 수 없어요.' })
+    navigate('/', { replace: true })
+  }
+
+  async function sameAccount() {
+    const viewer = await fetchMe()
+    if (viewer?.id === userId) return true
+    leave(viewer, false)
+    return false
+  }
+
   async function withdraw() {
     setPending(true)
     try {
-      await api<void>('/users/me', { method: 'DELETE', body: { postHandling: handling } })
-      queryClient.clear()
-      queryClient.setQueryData(meQueryKey, null)
-      toast({ kind: 'success', message: '탈퇴했어요. 그동안 함께해 주셔서 고마워요' })
-      navigate('/', { replace: true })
+      if (!await sameAccount()) return
+      try {
+        await api<void>('/users/me', { method: 'DELETE', body: { postHandling: handling } })
+      } catch {
+        if (await sameAccount()) setFailed(true)
+        return
+      }
+      leave(null, true)
     } catch {
-      setConfirming(false)
       setFailed(true)
     } finally {
+      setConfirming(false)
       setPending(false)
     }
   }
