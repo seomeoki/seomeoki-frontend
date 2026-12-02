@@ -19,11 +19,19 @@ export default function WikiHomePage() {
 }
 
 function NewDocButton() {
-  const { data: me } = useMe()
+  const { data: me, isPending, isError, refetch } = useMe()
   const navigate = useNavigate()
   const requestLogin = useLoginPrompt()
+  if (isError && me === undefined) {
+    return (
+      <div role="alert">
+        <p>로그인 상태를 확인하지 못했어요</p>
+        <Button variant="secondary" onClick={() => refetch()}>다시 확인</Button>
+      </div>
+    )
+  }
   return (
-    <Button variant="secondary" icon={<Plus aria-hidden />} onClick={() => (me ? navigate('/wiki/new') : requestLogin('위키 문서를 쓰려면 로그인해 주세요'))}>
+    <Button variant="secondary" loading={isPending} icon={<Plus aria-hidden />} onClick={() => (me ? navigate('/wiki/new') : requestLogin('위키 문서를 쓰려면 로그인해 주세요'))}>
       새 문서 쓰기
     </Button>
   )
