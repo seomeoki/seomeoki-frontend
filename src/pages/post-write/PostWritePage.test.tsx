@@ -151,10 +151,10 @@ describe('글쓰기', () => {
 })
 
 describe('글 수정', () => {
-  it('코드 안의 소제목을 보존하고 기존 질문의 해 본 것만 따로 편집한다', async () => {
-    const question = '예시 코드\n\n```md\n\n## 해 본 것\n\n예시\n```'
+  it('닫히지 않은 코드 블록과 직접 쓴 소제목이 있어도 두 입력을 보존한다', async () => {
+    const question = '예시\n\n## 해 본 것\n\n먼저 시도한 일\n\n```md\n코드 예시'
     const sent = setup({ initialPost: {
-      type: 'QUESTION', body: question + '\n\n## 해 본 것\n\n다시 시도', topicId: 1,
+      type: 'QUESTION', body: question + '\n\n## 해 본 것\n\n다시 시도', questionAttemptsOffset: question.length, topicId: 1,
       tools: [{ ...tools[0], modelName: null }],
     } })
     const user = userEvent.setup()
@@ -165,9 +165,11 @@ describe('글 수정', () => {
     await user.clear(attempts)
     await user.type(attempts, '날짜 형식 변경')
     await user.click(screen.getByRole('tab', { name: '미리보기' }))
-    expect(screen.getByRole('heading', { name: '해 본 것' })).toBeVisible()
+    expect(screen.getAllByRole('heading', { name: '해 본 것' })).toHaveLength(2)
+    expect(screen.getByText('날짜 형식 변경')).toBeVisible()
     await user.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(sent[0].body).toBe(question + '\n\n## 해 본 것\n\n날짜 형식 변경'))
+    expect(sent[0].questionAttemptsOffset).toBe(question.length)
   })
 
   it('기존 값을 채우고 유형은 바꿀 수 없으며 저장하면 PATCH로 보낸다', async () => {

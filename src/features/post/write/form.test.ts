@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { joinQuestion, questionParts } from '../question'
 import { emptyForm, findSecrets, isBlank, postBody, toRequest, validate } from './form'
 
 describe('글쓰기 양식', () => {
@@ -32,5 +33,16 @@ describe('글쓰기 양식', () => {
     const boundary = { ...form, body: '가'.repeat(20000 - postBody({ ...form, body: '' }).length) }
     expect(validate(boundary).attempts).toBeUndefined()
     expect(validate({ ...boundary, attempts: boundary.attempts + '나' }).attempts).toBeTruthy()
+  })
+
+  it('이미 저장한 본문은 소제목을 직접 적어도 나누지 않는다', () => {
+    const body = '사용 예시\n\n## 해 본 것\n\n직접 쓴 제목'
+    expect(questionParts(body)).toEqual({ body })
+    expect(questionParts(body, 1)).toEqual({ body })
+    const problem = String.fromCodePoint(0x20000) + ' ' + body
+    const attempts = '다른 시도\n\n## 해 본 것\n\n직접 쓴 두 번째 제목'
+    const joined = joinQuestion('  ' + problem + '  ', attempts)
+    expect(joined.questionAttemptsOffset).toBe(problem.length)
+    expect(questionParts(joined.body, joined.questionAttemptsOffset)).toEqual({ body: problem, attempts })
   })
 })
