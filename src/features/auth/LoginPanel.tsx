@@ -25,16 +25,17 @@ export function LoginPanel({ returnTo }: Props) {
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    if (!pending) return
     const reset = () => setPending(null)
-    window.addEventListener('pageshow', reset)
-    // 이동을 취소하고 현재 화면에 남아도 다시 시도할 수 있다
-    const timeout = window.setTimeout(reset, 10000)
-    return () => {
-      window.removeEventListener('pageshow', reset)
-      window.clearTimeout(timeout)
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) reset()
     }
-  }, [pending])
+    window.addEventListener('pageshow', restore)
+    window.navigation?.addEventListener('navigateerror', reset)
+    return () => {
+      window.removeEventListener('pageshow', restore)
+      window.navigation?.removeEventListener('navigateerror', reset)
+    }
+  }, [])
 
   function login(provider: Provider) {
     setFailed(false)
