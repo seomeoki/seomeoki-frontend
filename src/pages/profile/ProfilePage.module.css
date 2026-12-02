@@ -1,0 +1,126 @@
+.page {
+  display: flex;
+  flex-direction: column;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-48) 0;
+  color: var(--color-text-secondary);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding-bottom: var(--space-24);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  margin-bottom: var(--space-12);
+}
+
+.stats {
+  display: grid;
+  flex: 1;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+.stats > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-touch-min);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.stats a:hover {
+  background: var(--color-bg-muted);
+}
+
+.stats span {
+  font: 400 12px/16px var(--font-sans);
+  color: var(--color-text-secondary);
+}
+
+.stats strong {
+  font: 600 17px/26px var(--font-sans);
+}
+
+.bio {
+  font: 400 15px/24px var(--font-sans);
+  color: var(--color-text-secondary);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-4) 0 var(--space-8);
+  font: 400 13px/20px var(--font-sans);
+  color: var(--color-text-secondary);
+}
+
+.tools > span:first-child {
+  margin-right: var(--space-4);
+}
+
+.wide {
+  width: 100%;
+  margin-top: var(--space-8);
+}
+
+.tabs {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-secondary);
+  font: 600 15px/20px var(--font-sans);
+  text-decoration: none;
+}
+
+.tab[aria-current='page'] {
+  border-bottom-color: var(--color-border-brand);
+  color: var(--color-text-primary);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-48) var(--space-20);
+  text-align: center;
+}
+
+.empty > svg {
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  color: var(--color-icon-secondary);
+}
+
+.description {
+  margin-bottom: var(--space-8);
+  font: 400 15px/24px var(--font-sans);
+  color: var(--color-text-secondary);
+}
