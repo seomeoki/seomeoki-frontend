@@ -24,7 +24,7 @@ export type OnboardingInput = { nickname: string; topicIds: number[]; toolIds: n
 export const profileKey = (nickname: string) => ['profile', nickname] as const
 
 export function useProfile(nickname: string) {
-  return useQuery({ queryKey: profileKey(nickname), queryFn: () => api<Profile>(`/users/${encodeURIComponent(nickname)}`) })
+  return useQuery({ queryKey: profileKey(nickname), queryFn: () => api<Profile>(`/users/${encodeURIComponent(nickname)}`), enabled: nickname !== '' })
 }
 
 // 최근 활동이 많은 회원. 백엔드 설계의 GET /users/recommended
@@ -74,3 +74,9 @@ export const useUserTried = (nickname: string) => useCursorList<TriedRecord>(['p
 export type FollowKind = 'followers' | 'following'
 
 export const useFollows = (nickname: string, kind: FollowKind) => useCursorList<Profile>(['follows', nickname, kind], `${userPath(nickname)}/${kind}`)
+
+export type ProfileInput = { nickname?: string; bio?: string; profileImageUrl?: string; toolIds?: number[] }
+
+export function updateProfile(input: ProfileInput) {
+  return api<Profile>('/users/me', { method: 'PATCH', body: input })
+}

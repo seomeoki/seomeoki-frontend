@@ -37,7 +37,10 @@ export function AppLayout() {
   const user: SessionUser | null = me?.nickname ? { nickname: me.nickname, profileImageUrl: me.profileImageUrl } : null
   const { data: unreadCount = 0 } = useUnreadCount(Boolean(me?.onboarded))
   const [prompt, setPrompt] = useState<{ reason?: string } | null>(null)
-  const requestLogin = useCallback((reason?: string) => setPrompt({ reason }), [])
+  const navigate = useNavigate()
+  // 온보딩 중인 회원은 이미 로그인했으므로 온보딩으로 보낸다
+  const pendingOnboarding = Boolean(me && !me.onboarded)
+  const requestLogin = useCallback((reason?: string) => (pendingOnboarding ? navigate('/onboarding') : setPrompt({ reason })), [pendingOnboarding, navigate])
 
   return (
     <LoginPromptContext value={requestLogin}>

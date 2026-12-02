@@ -1,5 +1,213 @@
-import { PagePlaceholder } from '../PagePlaceholder'
+import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, ImageIcon, LogOut, TriangleAlert } from 'lucide-react'
+import { Link, useBeforeUnload, useBlocker, useNavigate } from 'react-router'
+import { LoginRequired, logout, meQueryKey, useMe } from '../../features/auth'
+import { useTools } from '../../features/topic/api'
+import { updateProfile, useProfile, type Profile } from '../../features/user'
+import { ApiError, IMAGE_TYPES, uploadImage } from '../../shared/api'
+import { Avatar, Button, Chip, ConfirmModal, Input, Textarea, iconButtonClass, useToast } from '../../shared/ui'
+import styles from './SettingsPage.module.css'
+
+const NICKNAME = /^[가-힣A-Za-z0-9_]{2,20}$/
+const NICKNAME_RULE = '2자에서 20자의 한글, 영문, 숫자, 밑줄만 쓸 수 있어요'
+const BIO_MAX = 80
+const TOOLS_MAX = 5
 
 export default function SettingsPage() {
-  return <PagePlaceholder title="설정" description="프로필 수정, 로그아웃, 탈퇴" />
+  const { data: me, isPending } = useMe()
+  const profile = useProfile(me?.nickname ?? '')
+
+  if (isPending || (me && profile.isPending)) return <p className={styles.status} role="status">불러오는 중이에요</p>
+  if (!me?.nickname) return <LoginRequired title="로그인한 뒤에 볼 수 있어요" description="프로필을 고치거나 로그아웃할 수 있는 곳이에요" />
+  if (!profile.data) {
+    return (
+      <div className={styles.status} role="alert">
+        <p className="text-headline">프로필을 불러오지 못했어요</p>
+        <Button variant="secondary" onClick={() => profile.refetch()}>다시 시도</Button>
+      </div>
+    )
+  }
+  // 저장해 닉네임이 바뀌면 새 값으로 처음부터 그린다
+  return <ProfileForm key={profile.data.nickname} profile={profile.data} />
+}
+
+function ProfileForm({ profile }: { profile: Profile }) {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { data: tools } = useTools()
+  const [nickname, setNickname] = useState(profile.nickname)
+  const [bio, setBio] = useState(profile.bio ?? '')
+  const [toolIds, setToolIds] = useState(profile.tools.map((t) => t.id))
+  const [imageUrl, setImageUrl] = useState(profile.profileImageUrl)
+  const [errors, setErrors] = useState<{ nickname?: string; bio?: string; tools?: string }>({})
+  const [saveError, setSaveError] = useState<string>()
+  const [photoError, setPhotoError] = useState<string>()
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  // 저장이나 로그아웃 뒤의 이동은 막지 않는다
+  const leaving = useRef(false)
+  const [loggingOut, setLoggingOut] = useState<'confirm' | 'pending' | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const profilePath = `/users/${encodeURIComponent(profile.nickname)}`
+
+  const sameTools = toolIds.length === profile.tools.length && profile.tools.every((t) => toolIds.includes(t.id))
+  const dirty = (nickname !== profile.nickname || bio !== (profile.bio ?? '') || imageUrl !== profile.profileImageUrl || !sameTools)
+
+  // 저장하지 않은 입력이 있으면 화면 이동과 탭 닫기를 막는다
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
+  useBeforeUnload((event) => {
+    if (dirty && !leaving.current) event.preventDefault()
+  })
+
+  function toggleTool(id: number) {
+    if (toolIds.includes(id)) {
+      setToolIds(toolIds.filter((x) => x !== id))
+      setErrors({ ...errors, tools: undefined })
+    } else if (toolIds.length >= TOOLS_MAX) {
+      setErrors({ ...errors, tools: `도구는 ${TOOLS_MAX}개까지 고를 수 있어요` })
+    } else {
+      setToolIds([...toolIds, id])
+    }
+  }
+
+  async function choosePhoto(file?: File) {
+    if (!file) return
+    setPhotoError(undefined)
+    setUploading(true)
+    try {
+      setImageUrl(await uploadImage(file))
+    } catch (error) {
+      setPhotoError(error instanceof ApiError ? error.message : '사진을 올리지 못했어요')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  async function save() {
+    const next = {
+      nickname: NICKNAME.test(nickname) ? undefined : `닉네임은 ${NICKNAME_RULE}`,
+      bio: bio.length > BIO_MAX ? `소개는 ${BIO_MAX}자까지 적을 수 있어요` : undefined,
+    }
+    setErrors(next)
+    if (next.nickname || next.bio) {
+      document.getElementById(next.nickname ? 'settings-nickname' : 'settings-bio')?.focus()
+      return
+    }
+    setSaving(true)
+    setSaveError(undefined)
+    try {
+      const updated = await updateProfile({ nickname, bio, profileImageUrl: imageUrl ?? '', toolIds })
+      leaving.current = true
+      queryClient.setQueryData(['profile', updated.nickname], updated)
+      await queryClient.invalidateQueries({ queryKey: meQueryKey })
+      toast({ kind: 'success', message: '프로필을 저장했어요' })
+      navigate(`/users/${encodeURIComponent(updated.nickname)}`)
+    } catch (error) {
+      if (error instanceof ApiError && (error.code === 'NICKNAME_TAKEN' || error.code === 'NICKNAME_RESERVED')) {
+        setErrors({ nickname: '이미 다른 사람이 쓰는 닉네임이에요. 다른 이름을 적어 주세요' })
+        document.getElementById('settings-nickname')?.focus()
+      } else if (error instanceof ApiError && error.fieldErrors.length) {
+        const byField = Object.fromEntries(error.fieldErrors.map((f) => [f.field, f.message]))
+        setErrors({ nickname: byField.nickname, bio: byField.bio, tools: byField.toolIds })
+      } else {
+        setSaveError(error instanceof ApiError && error.status === 403 ? '지금은 프로필을 고칠 수 없는 상태예요' : '저장하지 못했어요. 입력한 내용은 그대로 있어요')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function confirmLogout() {
+    setLoggingOut('pending')
+    try {
+      await logout()
+      leaving.current = true
+      queryClient.clear()
+      queryClient.setQueryData(meQueryKey, null)
+      navigate('/', { replace: true })
+    } catch {
+      setLoggingOut(null)
+      toast({ kind: 'error', message: '로그아웃하지 못했어요. 잠시 뒤 다시 시도해 주세요' })
+    }
+  }
+
+  return (
+    <section className={styles.page}>
+      <title>프로필 편집 | 써머키</title>
+      <header className={styles.header}>
+        <Link to={profilePath} className={iconButtonClass} aria-label="내 프로필로 돌아가기">
+          <ArrowLeft aria-hidden />
+        </Link>
+        <h1 className="text-headline">프로필 편집</h1>
+        <Button variant="ghost" className={styles.save} loading={saving} onClick={save}>저장</Button>
+      </header>
+
+      {saveError && (
+        <div className={styles.banner} role="alert">
+          <TriangleAlert aria-hidden />
+          <p>{saveError}</p>
+          <Button variant="ghost" onClick={save}>다시 시도</Button>
+        </div>
+      )}
+
+      <div className={styles.photo}>
+        <Avatar nickname={nickname || profile.nickname} src={imageUrl} size={64} />
+        <div className={styles.photoText}>
+          <Button variant="secondary" icon={<ImageIcon aria-hidden />} loading={uploading} onClick={() => fileRef.current?.click()}>
+            {uploading ? '사진 올리는 중' : photoError ? '사진 다시 고르기' : '사진 바꾸기'}
+          </Button>
+          <p className={styles.hint}>정사각형 사진이 잘 보여요. 5MB까지 올릴 수 있어요</p>
+          <input ref={fileRef} type="file" accept={IMAGE_TYPES.join(',')} hidden onChange={(e) => choosePhoto(e.target.files?.[0])} aria-label="프로필 사진 파일" />
+        </div>
+      </div>
+      {photoError && (
+        <div className={styles.photoError} role="alert">
+          <TriangleAlert aria-hidden />
+          <div>
+            <p className="text-body-2-strong">사진을 올리지 못했어요</p>
+            <p>{photoError}</p>
+          </div>
+        </div>
+      )}
+
+      <Input id="settings-nickname" label="닉네임" value={nickname} onChange={(e) => setNickname(e.target.value.trim())} helper={NICKNAME_RULE} error={errors.nickname} maxLength={20} />
+      <Textarea id="settings-bio" label="소개" value={bio} onChange={(e) => setBio(e.target.value)} error={errors.bio} maxLength={BIO_MAX} showCounter rows={2} />
+
+      <fieldset className={styles.tools}>
+        <legend className={styles.legend}>주로 쓰는 도구</legend>
+        <div className={styles.chips}>
+          {tools?.map((tool) => <Chip key={tool.id} selected={toolIds.includes(tool.id)} onClick={() => toggleTool(tool.id)}>{tool.name}</Chip>)}
+        </div>
+        <p className={errors.tools ? styles.toolsError : styles.hint} aria-live="polite">{errors.tools ?? `프로필에 글자 태그로 보여요. 최대 ${TOOLS_MAX}개`}</p>
+      </fieldset>
+
+      <section className={styles.account} aria-labelledby="account-title">
+        <h2 id="account-title" className="text-headline">계정</h2>
+        <Button variant="secondary" icon={<LogOut aria-hidden />} onClick={() => setLoggingOut('confirm')}>로그아웃</Button>
+      </section>
+
+      <ConfirmModal
+        open={loggingOut !== null}
+        title="로그아웃할까요?"
+        body="다시 로그인하면 쓰던 임시 저장 글과 저장한 글이 그대로 있어요"
+        confirmLabel="로그아웃"
+        loading={loggingOut === 'pending'}
+        onConfirm={confirmLogout}
+        onCancel={() => setLoggingOut(null)}
+      />
+      <ConfirmModal
+        open={blocker.state === 'blocked'}
+        kind="destructive"
+        title="수정한 내용을 버릴까요?"
+        body="저장하지 않고 나가면 바꾼 닉네임과 소개가 사라져요"
+        cancelLabel="계속 수정"
+        confirmLabel="버리고 나가기"
+        onConfirm={() => blocker.proceed?.()}
+        onCancel={() => blocker.reset?.()}
+      />
+    </section>
+  )
 }

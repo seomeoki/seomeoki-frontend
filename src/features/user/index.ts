@@ -2,6 +2,7 @@ export {
   profileKey,
   saveOnboarding,
   setFollow,
+  updateProfile,
   useFollows,
   useProfile,
   useRecommendedPeople,
@@ -10,6 +11,7 @@ export {
   useUserTried,
   type FollowKind,
   type OnboardingInput,
+  type ProfileInput,
   type Profile,
   type TriedRecord,
 } from './api'
