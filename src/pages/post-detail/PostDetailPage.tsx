@@ -8,6 +8,7 @@ import { deletePost, devStageLabel, difficultyLabel, postKey, postTypeLabel, use
 import { verifyRecipe } from '../../features/post/detail'
 import { ReactionBar } from '../../features/reaction/ReactionBar'
 import { RecipeView } from '../../features/recipe/RecipeView'
+import { TriedSection } from '../../features/recipe/TriedSection'
 import { ReportModal } from '../../features/report/ReportModal'
 import { useTopics } from '../../features/topic/api'
 import { AuthorLine, FollowButton, useProfile } from '../../features/user'
@@ -161,6 +162,8 @@ function PostView({ post }: { post: PostDetail }) {
         onDelete={() => setDeleting(true)}
         onReport={() => (me ? setReporting(true) : requestLogin('신고하려면 로그인해 주세요'))}
       />
+
+      {recipe && <TriedSection postId={post.id} recipeTitle={heading} isAuthor={isAuthor} count={recipe.tried.successCount + recipe.tried.failCount} />}
 
       {question && post.acceptedCommentId && (
         <div className={styles.solved}>

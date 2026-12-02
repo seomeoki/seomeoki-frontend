@@ -1,0 +1,26 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  scroll-margin-top: 80px;
+}
+
+.section:focus {
+  outline: none;
+}
+
+.write {
+  width: 100%;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  padding: var(--space-8) 0;
+  font: 400 15px/24px var(--font-sans);
+  color: var(--color-text-secondary);
+}
