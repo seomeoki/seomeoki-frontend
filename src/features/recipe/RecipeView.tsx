@@ -1,0 +1,123 @@
+import { useRef, useState } from 'react'
+import { Check, Clock, ExternalLink, TriangleAlert, X } from 'lucide-react'
+import { recordCopy, type Recipe } from '../post/detail'
+import { copyText } from '../../shared/lib/clipboard'
+import { monthDay } from '../../shared/lib/time'
+import { Checkbox, useToast } from '../../shared/ui'
+import { PromptBlock } from './PromptBlock'
+import styles from './RecipeView.module.css'
+
+type Props = {
+  postId: number
+  recipe: Recipe
+  imageUrls: string[]
+  loggedIn: boolean
+}
+
+// 레시피 상세의 확인 날짜부터 잘 안될 때까지
+export function RecipeView({ postId, recipe, imageUrls, loggedIn }: Props) {
+  const toast = useToast()
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [checked, setChecked] = useState(false)
+  const blockRef = useRef<HTMLDivElement>(null)
+  const locked = recipe.hasRiskyCommand && !checked
+  const { tried } = recipe
+
+  async function copy(text: string, unfilled: number) {
+    try {
+      await copyText(text)
+    } catch {
+      toast({ kind: 'error', message: '복사하지 못했어요. 프롬프트를 길게 눌러 직접 복사해 주세요' })
+      return
+    }
+    recordCopy(postId, loggedIn)
+    if (unfilled > 0) {
+      toast({
+        kind: 'info',
+        message: `빈칸 ${unfilled}개를 비운 채로 복사했어요`,
+        action: { label: '채우기', onClick: () => [...(blockRef.current?.querySelectorAll('input') ?? [])].find((input) => !input.value.trim())?.focus() },
+      })
+    } else {
+      toast({ kind: 'success', message: '프롬프트를 복사했어요' })
+    }
+  }
+
+  return (
+    <div className={styles.recipe}>
+      {recipe.verifiedAt && (
+        <p className={styles.verified}>
+          <Clock aria-hidden />
+          {monthDay(recipe.verifiedAt)}에 확인함
+        </p>
+      )}
+
+      <div className={styles.tried}>
+        {tried.successCount + tried.failCount === 0 ? (
+          <p className={styles.triedEmpty}>아직 써본 사람이 없어요. 처음으로 해 보고 결과를 알려 주세요</p>
+        ) : (
+          <>
+            <p className={styles.triedCounts}>
+              <span className={styles.success}><Check aria-hidden />됐어요 {tried.successCount}</span>
+              <span className={styles.fail}><X aria-hidden />안 됐어요 {tried.failCount}</span>
+            </p>
+            {tried.lastSuccessAt && <p className={styles.caption}>최근 성공 {monthDay(tried.lastSuccessAt)}</p>}
+          </>
+        )}
+      </div>
+
+      {recipe.hasRiskyCommand && (
+        <div className={styles.risk} role="note">
+          <p className={styles.riskTitle}><TriangleAlert aria-hidden />실행하기 전에 확인해 주세요</p>
+          <p>이 레시피에는 셸 명령, 파일을 지우는 명령, 외부 주소에서 받아 실행하는 내용이 있을 수 있어요. 실행하기 전에 한 줄씩 읽어 보고 확인해 주세요.</p>
+          <p>회사 자료, 비밀번호, 개인정보는 프롬프트에 넣지 마세요.</p>
+          <Checkbox label="명령과 주의 사항을 읽어 봤어요" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+        </div>
+      )}
+
+      <div ref={blockRef}>
+        <PromptBlock label="프롬프트" text={recipe.prompt} values={values} onValuesChange={setValues} locked={locked} onCopy={copy} />
+      </div>
+
+      {recipe.prerequisites && (
+        <section className={styles.section}>
+          <h2 className="text-headline">준비물</h2>
+          <p className={styles.plain}>{recipe.prerequisites}</p>
+        </section>
+      )}
+
+      {recipe.steps.length > 0 && (
+        <section className={styles.section}>
+          <h2 className="text-headline">진행 단계</h2>
+          <ol className={styles.steps}>
+            {recipe.steps.map((step, i) => (
+              <li key={i}>
+                <PromptBlock label={`${i + 1}단계 프롬프트`} text={step} values={values} locked={locked} onCopy={copy} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {(recipe.resultText || recipe.resultLink || imageUrls.length > 0) && (
+        <section className={styles.section}>
+          <h2 className="text-headline">결과 예시</h2>
+          {recipe.resultText && <p className={styles.result}>{recipe.resultText}</p>}
+          {imageUrls.map((url) => <img key={url} className={styles.image} src={url} alt="결과 예시 이미지" loading="lazy" />)}
+          {recipe.resultLink && (
+            <a className={styles.link} href={recipe.resultLink} target="_blank" rel="noopener noreferrer nofollow ugc">
+              <ExternalLink aria-hidden />
+              {recipe.resultLink}
+            </a>
+          )}
+        </section>
+      )}
+
+      {recipe.troubleshooting && (
+        <section className={styles.section}>
+          <h2 className="text-headline">잘 안될 때</h2>
+          <p className={styles.plain}>{recipe.troubleshooting}</p>
+        </section>
+      )}
+    </div>
+  )
+}
