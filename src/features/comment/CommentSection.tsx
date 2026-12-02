@@ -1,0 +1,276 @@
+import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Check, CircleCheck, Flag, Pencil, Trash2, TriangleAlert } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
+import { ApiError } from '../../shared/api'
+import { timeAgo } from '../../shared/lib/time'
+import { Avatar, Button, ConfirmModal, useToast } from '../../shared/ui'
+import { useLoginPrompt, useMe } from '../auth'
+import { postKey } from '../post/detail'
+import type { Author } from '../post/types'
+import { MoreMenu } from '../reaction/ReactionBar'
+import { ReportModal } from '../report/ReportModal'
+import { acceptComment, commentsKey, createComment, deleteComment, updateComment, useComments, type Comment } from './api'
+import { CommentForm } from './CommentForm'
+import { splitMentions } from './mention'
+import styles from './Comment.module.css'
+
+type Props = {
+  postId: number
+  postAuthorId: number | null
+  question: boolean
+  acceptedCommentId: number | null
+  // 상세 화면이 보여 준 작성자. 멘션 후보에 넣는다
+  postAuthor: Author
+}
+
+const flatten = (list: Comment[]): Comment[] => list.flatMap((c) => [c, ...c.replies])
+
+// 글 상세의 댓글. 질문이면 답변으로 부르고 채택된 답변을 맨 위에 둔다
+export function CommentSection({ postId, postAuthorId, question, acceptedCommentId, postAuthor }: Props) {
+  const comments = useComments(postId)
+  const { data: me } = useMe()
+  const requestLogin = useLoginPrompt()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const { hash } = useLocation()
+  const [replyTo, setReplyTo] = useState<Comment | null>(null)
+  const [editing, setEditing] = useState<number | null>(null)
+  const [removing, setRemoving] = useState<Comment | null>(null)
+  const [accepting, setAccepting] = useState<Comment | null>(null)
+  const [reporting, setReporting] = useState<number | null>(null)
+  const [pending, setPending] = useState(false)
+  const noun = question ? '답변' : '댓글'
+  const all = flatten(comments.data ?? [])
+  const visible = all.filter((c) => !c.removed)
+  const participants = [postAuthor, ...visible.map((c) => c.author).filter((a): a is Author => Boolean(a))]
+  const known = new Set(participants.map((a) => a.nickname))
+  const isQuestionAuthor = question && Boolean(me && me.id === postAuthorId)
+  const accepted = acceptedCommentId ? all.find((c) => c.id === acceptedCommentId && !c.removed) : undefined
+
+  // 알림에서 #comment-번호로 오면 그 댓글로 옮긴다
+  useEffect(() => {
+    if (!comments.data || !hash.startsWith('#comment-')) return
+    const target = document.getElementById(hash.slice(1))
+    target?.scrollIntoView({ block: 'center' })
+    target?.focus({ preventScroll: true })
+  }, [comments.data, hash])
+
+  async function refresh() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
+      queryClient.invalidateQueries({ queryKey: postKey(postId) }),
+    ])
+  }
+
+  async function remove() {
+    if (!removing) return
+    setPending(true)
+    try {
+      await deleteComment(removing.id)
+      await refresh()
+      toast({ kind: 'success', message: `${noun}을 삭제했어요` })
+    } catch {
+      toast({ kind: 'error', message: `${noun}을 삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요` })
+    } finally {
+      setPending(false)
+      setRemoving(null)
+    }
+  }
+
+  async function accept() {
+    if (!accepting) return
+    setPending(true)
+    try {
+      await acceptComment(postId, accepting.id)
+      await refresh()
+      toast({ kind: 'success', message: '답변을 채택했어요' })
+    } catch (error) {
+      toast({ kind: 'error', message: error instanceof ApiError && error.code === 'CANNOT_ACCEPT_OWN' ? '내 답변은 채택할 수 없어요' : '채택하지 못했어요. 잠시 뒤 다시 시도해 주세요' })
+    } finally {
+      setPending(false)
+      setAccepting(null)
+    }
+  }
+
+  function renderBody(body: string) {
+    return splitMentions(body).map((part, i) =>
+      part.mention && known.has(part.mention) ? (
+        <Link key={i} to={`/users/${encodeURIComponent(part.mention)}`} className={styles.mentionLink}>{part.text}</Link>
+      ) : (
+        part.text
+      ),
+    )
+  }
+
+  function renderItem(comment: Comment, reply: boolean) {
+    if (comment.removed) {
+      return <p className={styles.removed}>삭제된 {noun}이에요</p>
+    }
+    const author = comment.author
+    const mine = Boolean(me && author?.id === me.id)
+    const name = author?.nickname ?? (author?.withdrawn ? '탈퇴한 회원' : '이름 없는 회원')
+    const edited = new Date(comment.updatedAt).getTime() - new Date(comment.createdAt).getTime() > 1000
+    const isAccepted = comment.id === acceptedCommentId
+
+    return (
+      <div className={styles.item}>
+        <Avatar nickname={name} src={author?.profileImageUrl ?? null} size={32} />
+        <div className={styles.main}>
+          <p className={styles.meta}>
+            {author?.nickname ? <Link to={`/users/${encodeURIComponent(author.nickname)}`} className={styles.name}>{name}</Link> : <span className={styles.name}>{name}</span>}
+            <span>{timeAgo(comment.createdAt)}{edited ? ' 수정됨' : ''}</span>
+            {isAccepted && <span className={styles.acceptedTag}><Check aria-hidden />채택된 답변</span>}
+          </p>
+          {editing === comment.id && me ? (
+            <CommentForm
+              me={me}
+              initial={comment.body ?? ''}
+              submitLabel="저장"
+              placeholder={`${noun} 고치기`}
+              participants={participants}
+              autoFocus
+              onCancel={() => setEditing(null)}
+              onSubmit={async (body, confirm) => {
+                await updateComment(comment.id, body, confirm)
+                setEditing(null)
+                await refresh()
+                toast({ kind: 'success', message: `${noun}을 고쳤어요` })
+              }}
+            />
+          ) : (
+            <p className={styles.body}>{renderBody(comment.body ?? '')}</p>
+          )}
+          {editing !== comment.id && (
+            <div className={styles.actions}>
+              {!reply && (
+                <button type="button" className={styles.textButton} onClick={() => (me ? setReplyTo(comment) : requestLogin('답글을 달려면 로그인해 주세요'))}>
+                  답글 달기
+                </button>
+              )}
+              {isQuestionAuthor && !mine && !isAccepted && (
+                <button type="button" className={`${styles.textButton} ${styles.acceptButton}`} onClick={() => setAccepting(comment)}>
+                  <CircleCheck aria-hidden />채택하기
+                </button>
+              )}
+              {me && (
+                <MoreMenu
+                  label={`${name}님의 ${noun} 더 보기`}
+                  items={
+                    mine
+                      ? [
+                          { label: '수정하기', icon: <Pencil aria-hidden />, onSelect: () => setEditing(comment.id) },
+                          { label: '삭제하기', icon: <Trash2 aria-hidden />, onSelect: () => setRemoving(comment), danger: true },
+                        ]
+                      : [{ label: '신고하기', icon: <Flag aria-hidden />, onSelect: () => setReporting(comment.id), danger: true }]
+                  }
+                />
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  function renderThread(comment: Comment) {
+    return (
+      <li key={comment.id}>
+        <div id={`comment-${comment.id}`} tabIndex={-1} className={styles.anchor}>{renderItem(comment, false)}</div>
+        {comment.replies.length > 0 && (
+          <ul className={styles.replies}>
+            {comment.replies.map((reply) => (
+              <li key={reply.id} id={`comment-${reply.id}`} tabIndex={-1} className={styles.anchor}>{renderItem(reply, true)}</li>
+            ))}
+          </ul>
+        )}
+        {replyTo?.id === comment.id && me && (
+          <div className={styles.replies}>
+            <CommentForm
+              me={me}
+              submitLabel="등록"
+              placeholder="답글을 남겨 주세요"
+              replyTo={replyTo.author?.nickname ?? '회원'}
+              participants={participants}
+              autoFocus
+              onCancel={() => setReplyTo(null)}
+              onSubmit={async (body, confirm) => {
+                await createComment(postId, body, comment.id, confirm)
+                setReplyTo(null)
+                await refresh()
+              }}
+            />
+          </div>
+        )}
+      </li>
+    )
+  }
+
+  const others = (comments.data ?? []).filter((c) => c.id !== accepted?.id || !question)
+
+  return (
+    <section className={styles.section} aria-labelledby="comments-title">
+      {question && accepted && (
+        <div className={styles.acceptedBox}>
+          <h2 className="text-headline">채택된 답변</h2>
+          <div className={styles.acceptedItem}>{renderItem(accepted, accepted.parentId !== null)}</div>
+        </div>
+      )}
+      <h2 id="comments-title" className="text-headline">
+        {question && accepted ? `다른 답변 ${visible.length - 1}` : `${noun} ${visible.length}`}
+      </h2>
+
+      {comments.isPending ? (
+        <p className={styles.status} role="status">{noun}을 불러오는 중이에요</p>
+      ) : comments.isError ? (
+        <div className={styles.status} role="alert">
+          <TriangleAlert aria-hidden />
+          <p>{noun}을 불러오지 못했어요</p>
+          <Button variant="secondary" onClick={() => comments.refetch()}>다시 시도</Button>
+        </div>
+      ) : others.length === 0 && !accepted ? (
+        <p className={styles.empty}>아직 {noun}이 없어요. 첫 {noun}을 남겨 주세요</p>
+      ) : (
+        <ul className={styles.list}>{others.map(renderThread)}</ul>
+      )}
+
+      {me?.nickname ? (
+        <CommentForm
+          me={me}
+          submitLabel="등록"
+          placeholder={`${noun}을 남겨 주세요`}
+          participants={participants}
+          onSubmit={async (body, confirm) => {
+            await createComment(postId, body, null, confirm)
+            await refresh()
+          }}
+        />
+      ) : (
+        <button type="button" className={styles.loginPrompt} onClick={() => requestLogin(`${noun}을 남기려면 로그인해 주세요`)}>
+          {noun}을 남기려면 로그인해 주세요
+        </button>
+      )}
+
+      <ConfirmModal
+        open={removing !== null}
+        kind="destructive"
+        title={`${noun}을 삭제할까요?`}
+        body={removing?.replies.length ? `삭제하면 되돌릴 수 없어요. 달린 답글은 남고 이 자리에는 삭제된 ${noun}이라고 보여요` : '삭제하면 되돌릴 수 없어요'}
+        confirmLabel="삭제하기"
+        loading={pending}
+        onConfirm={remove}
+        onCancel={() => setRemoving(null)}
+      />
+      <ConfirmModal
+        open={accepting !== null}
+        title="이 답변을 채택할까요?"
+        body={`${accepting?.author?.nickname ?? '회원'}님의 답변이 질문 맨 위에 채택된 답변으로 올라가요. 채택은 나중에 다른 답변으로 바꿀 수 있어요.`}
+        confirmLabel="채택하기"
+        loading={pending}
+        onConfirm={accept}
+        onCancel={() => setAccepting(null)}
+      />
+      <ReportModal open={reporting !== null} target={reporting ? { type: 'COMMENT', id: reporting } : null} onClose={() => setReporting(null)} />
+    </section>
+  )
+}

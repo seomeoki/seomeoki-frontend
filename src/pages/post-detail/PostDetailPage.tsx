@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Check, CircleCheck, Clock, EyeOff, LoaderCircle, Lock, RefreshCw, TriangleAlert } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useLoginPrompt, useMe } from '../../features/auth'
+import { CommentSection } from '../../features/comment/CommentSection'
 import { deletePost, devStageLabel, difficultyLabel, postKey, postTypeLabel, usePost, type PostDetail } from '../../features/post'
 import { verifyRecipe } from '../../features/post/detail'
 import { ReactionBar } from '../../features/reaction/ReactionBar'
@@ -171,6 +172,8 @@ function PostView({ post }: { post: PostDetail }) {
           </div>
         </div>
       )}
+
+      <CommentSection postId={post.id} postAuthorId={post.author.id} question={question} acceptedCommentId={post.acceptedCommentId} postAuthor={post.author} />
 
       <ConfirmModal
         open={deleting}

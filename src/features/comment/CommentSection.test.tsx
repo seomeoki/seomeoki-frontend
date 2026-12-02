@@ -1,0 +1,133 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AppLayout } from '../../app/layout/AppLayout'
+import { mockApi, renderRoutes, unauthorized } from '../../test/render'
+import { CommentSection } from './CommentSection'
+
+const me = { id: 1, nickname: '나', bio: null, profileImageUrl: null, role: 'MEMBER', status: 'ACTIVE', onboarded: true }
+const person = (id: number, nickname: string) => ({ id, nickname, profileImageUrl: null, withdrawn: false })
+const comment = (id: number, author: object | null, body: string | null, extra: object = {}) => ({
+  id, parentId: null, author, body, removed: body === null, accepted: false, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', replies: [], ...extra,
+})
+
+const list = [
+  comment(10, null, null, { replies: [comment(11, person(3, '하루공부'), '@하루한단원 저도요', { parentId: 10 })] }),
+  comment(12, person(2, '하루한단원'), '표로 바꾸니 좋아요'),
+  comment(13, person(1, '나'), '내 댓글이에요'),
+]
+
+type Options = { viewer?: object | null; question?: boolean; acceptedCommentId?: number | null; create?: (body: Record<string, unknown>) => Response }
+
+function setup({ viewer = me, question = false, acceptedCommentId = null, create }: Options = {}) {
+  const calls: string[] = []
+  mockApi(async (url, init) => {
+    const path = url.pathname.replace('/api/v1', '')
+    const method = init.method ?? 'GET'
+    if (method !== 'GET') calls.push(`${method} ${path} ${init.body ?? ''}`)
+    if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
+    if (path === '/notifications/unread-count') return Response.json({ count: 0 })
+    if (path === '/posts/7/comments' && method === 'GET') return Response.json(list)
+    if (path === '/posts/7/comments') return create ? create(JSON.parse(String(init.body))) : Response.json(comment(20, me, 'x'), { status: 201 })
+    if (path.startsWith('/comments/') || path === '/posts/7/accepted-comment') return new Response(null, { status: 204 })
+    if (path === '/users') return Response.json([])
+  })
+  const routes = [{ element: <AppLayout />, children: [{ path: '/posts/:id', element: <CommentSection postId={7} postAuthorId={1} question={question} acceptedCommentId={acceptedCommentId} postAuthor={person(1, '나')} /> }] }]
+  renderRoutes(routes, '/posts/7')
+  return calls
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('댓글', () => {
+  it('답글이 남은 삭제 댓글 자리와 멘션 링크를 보여 주고 답글에는 답글 단추가 없다', async () => {
+    setup()
+    expect(await screen.findByText('삭제된 댓글이에요')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '댓글 3' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '@하루한단원' })).toHaveAttribute('href', '/users/%ED%95%98%EB%A3%A8%ED%95%9C%EB%8B%A8%EC%9B%90')
+    const reply = document.getElementById('comment-11')!
+    expect(within(reply).queryByRole('button', { name: '답글 달기' })).not.toBeInTheDocument()
+  })
+
+  it('등록에 실패하면 입력을 남기고 다시 시도할 수 있다', async () => {
+    let fail = true
+    const calls = setup({ create: () => (fail ? Response.json({ code: 'X', message: '실패' }, { status: 500 }) : Response.json(comment(20, me, 'x'), { status: 201 })) })
+    const user = userEvent.setup()
+    const input = await screen.findByRole('combobox', { name: '댓글을 남겨 주세요' })
+    await user.type(input, '좋은 글이에요')
+    await user.click(screen.getByRole('button', { name: '등록' }))
+    expect(await screen.findByText('등록하지 못했어요. 쓴 내용은 그대로 있어요')).toBeInTheDocument()
+    expect(input).toHaveValue('좋은 글이에요')
+
+    fail = false
+    await user.click(screen.getByRole('button', { name: '다시 시도' }))
+    await waitFor(() => expect(input).toHaveValue(''))
+    expect(calls.filter((c) => c.startsWith('POST /posts/7/comments'))).toHaveLength(2)
+  })
+
+  it('인증 키로 보이는 값이 있으면 묻고 그대로 올리면 confirm을 붙여 다시 보낸다', async () => {
+    const calls = setup({
+      create: (body) => body.confirm
+        ? Response.json(comment(20, me, 'x'), { status: 201 })
+        : Response.json({ code: 'SECRET_DETECTED', message: '키', fieldErrors: [{ field: 'body', message: '1번째 줄에 API 키 형태의 값이 있습니다' }] }, { status: 400 }),
+    })
+    const user = userEvent.setup()
+    await user.type(await screen.findByRole('combobox', { name: '댓글을 남겨 주세요' }), 'sk-test')
+    await user.click(screen.getByRole('button', { name: '등록' }))
+    expect(await screen.findByText('1번째 줄에 API 키 형태의 값이 있습니다')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '그대로 올리기' }))
+    await waitFor(() => expect(calls.at(-1)).toContain('"confirm":true'))
+  })
+
+  it('@를 쓰면 참여한 사람을 후보로 보여 주고 고르면 이름을 채운다', async () => {
+    setup()
+    const user = userEvent.setup()
+    const input = await screen.findByRole('combobox', { name: '댓글을 남겨 주세요' })
+    await user.type(input, '고마워요 @하루')
+    const options = screen.getAllByRole('option')
+    expect(options).toHaveLength(2)
+    expect(options[0]).toHaveTextContent('하루공부')
+    expect(options[1]).toHaveTextContent('하루한단원')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(input).toHaveValue('고마워요 @하루한단원 ')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('내 댓글은 수정과 삭제, 남의 댓글은 신고 메뉴가 있다', async () => {
+    const calls = setup()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '나님의 댓글 더 보기' }))
+    await user.click(screen.getByRole('menuitem', { name: '삭제하기' }))
+    await user.click(screen.getByRole('button', { name: '삭제하기' }))
+    await waitFor(() => expect(calls).toContain('DELETE /comments/13 '))
+
+    await user.click(screen.getByRole('button', { name: '하루한단원님의 댓글 더 보기' }))
+    expect(screen.getByRole('menuitem', { name: '신고하기' })).toBeInTheDocument()
+  })
+
+  it('질문자는 남의 답변을 확인한 뒤 채택한다', async () => {
+    const calls = setup({ question: true })
+    const user = userEvent.setup()
+    expect(await screen.findByRole('heading', { name: '답변 3' })).toBeInTheDocument()
+    const buttons = screen.getAllByRole('button', { name: '채택하기' })
+    expect(buttons).toHaveLength(2)
+    await user.click(buttons[1])
+    expect(screen.getByRole('heading', { name: '이 답변을 채택할까요?' })).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: '채택하기' }).at(-1)!)
+    await waitFor(() => expect(calls).toContain('PUT /posts/7/accepted-comment {"commentId":12}'))
+  })
+
+  it('채택된 답변을 맨 위에 따로 보여 준다', async () => {
+    setup({ question: true, acceptedCommentId: 12 })
+    expect(await screen.findByRole('heading', { name: '채택된 답변' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '다른 답변 2' })).toBeInTheDocument()
+    expect(screen.getByText('채택된 답변', { selector: 'span' })).toBeInTheDocument()
+  })
+
+  it('방문자는 입력창 대신 로그인 안내를 누른다', async () => {
+    setup({ viewer: null })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '댓글을 남기려면 로그인해 주세요' }))
+    expect(await screen.findByRole('heading', { name: '댓글을 남기려면 로그인해 주세요' })).toBeInTheDocument()
+  })
+})
