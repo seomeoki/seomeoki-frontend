@@ -15,6 +15,14 @@ type Props<T> = {
   className?: string
 }
 
+// 마지막 글자에 받침이 있으면 을과 은, 없으면 를과 는을 붙인다
+const hasFinal = (word: string) => {
+  const code = word.charCodeAt(word.length - 1) - 0xac00
+  return code >= 0 && code <= 11171 && code % 28 !== 0
+}
+const objectParticle = (word: string) => (hasFinal(word) ? '을' : '를')
+const topicParticle = (word: string) => (hasFinal(word) ? '은' : '는')
+
 // 커서 목록. 아래에 닿으면 다음 쪽을 불러오고 같은 일을 하는 단추도 둔다
 export function InfiniteList<T>({ query, renderItem, empty, noun = '글', filter, className }: Props<T>) {
   const { data, isPending, isError, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } = query
@@ -35,7 +43,7 @@ export function InfiniteList<T>({ query, renderItem, empty, noun = '글', filter
       <div aria-busy="true">
         <p className={styles.loading} role="status">
           <LoaderCircle aria-hidden className={styles.spin} />
-          {noun}을 불러오는 중이에요
+          {noun}{objectParticle(noun)} 불러오는 중이에요
         </p>
         {[0, 1, 2].map((i) => (
           <div key={i} className={styles.skeleton} aria-hidden>
@@ -52,7 +60,7 @@ export function InfiniteList<T>({ query, renderItem, empty, noun = '글', filter
     return (
       <div className={styles.state} role="alert">
         <TriangleAlert aria-hidden />
-        <p className="text-headline">{noun}을 불러오지 못했어요</p>
+        <p className="text-headline">{noun}{objectParticle(noun)} 불러오지 못했어요</p>
         <p className={styles.description}>{error.message}</p>
         <Button variant="secondary" onClick={() => refetch()}>다시 시도</Button>
       </div>
@@ -69,8 +77,8 @@ export function InfiniteList<T>({ query, renderItem, empty, noun = '글', filter
         <div className={styles.moreError} role="alert">
           <TriangleAlert aria-hidden />
           <div>
-            <p className="text-body-2-strong">다음 {noun}을 불러오지 못했어요</p>
-            <p>위에 있는 {noun}은 그대로 볼 수 있어요</p>
+            <p className="text-body-2-strong">다음 {noun}{objectParticle(noun)} 불러오지 못했어요</p>
+            <p>위에 있는 {noun}{topicParticle(noun)} 그대로 볼 수 있어요</p>
             <Button variant="ghost" className={styles.retry} onClick={() => fetchNextPage()}>다시 시도</Button>
           </div>
         </div>

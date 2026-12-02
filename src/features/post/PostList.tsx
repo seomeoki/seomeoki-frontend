@@ -11,15 +11,17 @@ type Props = {
   empty: ReactNode
   // 위에 따로 보여 준 글은 목록에서 뺀다
   excludeIds?: number[]
+  noun?: string
 }
 
 // 글 카드 목록
-export function PostList({ query, empty, excludeIds = [] }: Props) {
+export function PostList({ query, empty, excludeIds = [], noun }: Props) {
   const { data: topics } = useTopics()
   return (
     <InfiniteList
       query={query}
       empty={empty}
+      noun={noun}
       filter={(post) => !excludeIds.includes(post.id)}
       renderItem={(post) => (
         <li key={post.id}>
