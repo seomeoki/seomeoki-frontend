@@ -185,12 +185,15 @@ describe('운영 조치의 현재 상태', () => {
       if (path === '/admin/posts/hidden') return Response.json({ items: hidden ? [{ id: 20, title: null, excerpt: '글 본문', hiddenReason: '운영 사유', hiddenAt: null, authorNickname: null }] : [], nextCursor: null })
       if (path === '/admin/posts/20' && init.method === 'PATCH') { hidden = false; return new Response(null, { status: 204 }) }
     } })
-    renderRoutes(routes, '/admin?tab=hidden')
+    const { client } = renderRoutes(routes, '/admin?tab=hidden')
+    const oldViews = [['profile', '기록회원', 'posts'], ['saves'], ['search', { q: '글' }], ['topic', 'development'], ['wiki', 'example']]
+    for (const key of oldViews) client.setQueryData(key, ['이전 목록'])
     expect(await screen.findByText('글 본문')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '되살리기' }))
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '되살리기' }))
     expect(await screen.findByText('숨긴 글이 없어요')).toBeInTheDocument()
     expect(sent).toContainEqual({ path: '/admin/posts/20', method: 'PATCH', body: { status: 'PUBLISHED' } })
+    await waitFor(() => expect(oldViews.every((key) => client.getQueryData(key) === undefined)).toBe(true))
   })
 
   it('회원 검색 없이 제한된 계정의 사유를 확인하고 제한을 풀 수 있다', async () => {

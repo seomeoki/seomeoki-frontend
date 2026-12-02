@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { reportReasonLabel } from '../post/detail'
 import { ApiError } from '../../shared/api'
 import { Button, ConfirmModal, InfiniteList, Modal, Radio, Tag, Textarea, useToast } from '../../shared/ui'
-import { REASON_MAX, actionLabel, actionsFor, handleReport, targetLabel, useReports, type Report, type ReportAction, type ReportStatus } from './api'
+import { REASON_MAX, actionLabel, actionsFor, handleReport, refreshPostVisibility, targetLabel, useReports, type Report, type ReportAction, type ReportStatus } from './api'
 import styles from './Admin.module.css'
 
 const stamp = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -104,9 +104,13 @@ function HandleReport({ report, onClose }: { report: Report; onClose: () => void
     try {
       await handleReport(report.id, action, reason.trim())
       await queryClient.invalidateQueries({ queryKey: ['admin'] })
-      await queryClient.invalidateQueries({ queryKey: ['posts'] })
       if (report.targetType === 'COMMENT' && action === 'HIDE') await queryClient.invalidateQueries({ queryKey: ['comments'] })
-      if (report.targetType === 'POST') await queryClient.invalidateQueries({ queryKey: ['post', report.targetId] })
+      if (report.targetType === 'POST' && (action === 'HIDE' || action === 'DELETE')) {
+        await refreshPostVisibility(queryClient)
+      } else {
+        await queryClient.invalidateQueries({ queryKey: ['posts'] })
+        if (report.targetType === 'POST') await queryClient.invalidateQueries({ queryKey: ['post', report.targetId] })
+      }
       toast({ kind: 'success', message: `${actionLabel[action]} 처리했어요` })
       onClose()
     } catch (e) {

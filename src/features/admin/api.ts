@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, type Query, type QueryClient } from '@tanstack/react-query'
 import { api, type CursorPage } from '../../shared/api'
 import type { ReportReason, ReportTarget } from '../post/detail'
 
@@ -59,6 +59,21 @@ export function handleReport(id: number, action: ReportAction, actionReason?: st
 
 export function updatePost(id: number, change: { status?: 'HIDDEN' | 'DELETED' | 'PUBLISHED'; pinned?: boolean; reason?: string }) {
   return api<void>(`/admin/posts/${id}`, { method: 'PATCH', body: change })
+}
+
+const postContentQueries = new Set(['post', 'posts', 'saves', 'search', 'topic', 'wiki-related', 'wiki-source-search'])
+
+function containsPostContent({ queryKey }: Query) {
+  const [key, , section] = queryKey
+  if (key === 'wiki') return queryKey.length === 2
+  if (key === 'profile') return section === 'posts' || section === 'tried'
+  return typeof key === 'string' && postContentQueries.has(key)
+}
+
+export function refreshPostVisibility(client: QueryClient) {
+  // 다시 여는 화면에는 조치 전 본문이 잠시라도 보이지 않게 한다
+  client.removeQueries({ predicate: containsPostContent, type: 'inactive' })
+  return client.invalidateQueries({ predicate: containsPostContent })
 }
 
 export function restrictUser(id: number, restricted: boolean, reason?: string) {

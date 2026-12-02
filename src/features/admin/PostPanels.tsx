@@ -7,7 +7,7 @@ import type { PostDetail } from '../post/detail'
 import { postTypeLabel } from '../post/types'
 import { api, ApiError } from '../../shared/api'
 import { Button, ConfirmModal, InfiniteList, Input, Tag, Textarea, useToast } from '../../shared/ui'
-import { REASON_MAX, updatePost, useHiddenPosts } from './api'
+import { REASON_MAX, refreshPostVisibility, updatePost, useHiddenPosts } from './api'
 import styles from './Admin.module.css'
 
 const PIN_MAX = 3
@@ -42,8 +42,7 @@ export function HiddenPostsPanel() {
     try {
       await run()
       await queryClient.invalidateQueries({ queryKey: ['admin'] })
-      await queryClient.invalidateQueries({ queryKey: ['posts'] })
-      await queryClient.invalidateQueries({ queryKey: ['post'] })
+      await refreshPostVisibility(queryClient)
       toast({ kind: 'success', message: done })
       setReason('')
     } catch (e) {
