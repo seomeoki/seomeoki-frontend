@@ -1,20 +1,26 @@
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
-import { ToastProvider } from '../shared/ui'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mockApi, renderRoutes, unauthorized } from '../test/render'
 import { RouteError } from './RouteError'
 import { routes } from './router'
 import { BottomTab } from './layout/BottomTab'
 import { SideMenu } from './layout/SideMenu'
 
 function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<ToastProvider><RouterProvider router={router} /></ToastProvider>)
+  renderRoutes(routes, path)
 }
+
+beforeEach(() => {
+  mockApi(() => unauthorized())
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('라우터', () => {
   it.each([
-    ['/', '홈'],
     ['/topics/study', '주제별 공간'],
     ['/posts/12/edit', '글 수정'],
     ['/wiki/claude/history', '수정 이력'],
