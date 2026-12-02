@@ -107,6 +107,10 @@ describe('글 상세', () => {
     expect(await screen.findByRole('heading', { name: '문서 본문' })).toBeInTheDocument()
     await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByRole('link', { name: '연결된 문서' })).toHaveFocus())
+    await act(() => router.navigate(1))
+    expect(await screen.findByRole('heading', { name: '문서 본문' })).toBeInTheDocument()
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(screen.getByRole('link', { name: '연결된 문서' })).toHaveFocus())
   })
 
   it('근거 글의 위키 조회가 실패해도 본문을 읽고 같은 화면에서 다시 불러온다', async () => {

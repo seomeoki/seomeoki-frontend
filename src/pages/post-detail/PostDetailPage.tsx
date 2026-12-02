@@ -1,7 +1,7 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronRight, CircleCheck, Clock, EyeOff, LoaderCircle, Lock, RefreshCw, TriangleAlert } from 'lucide-react'
-import { Link, useNavigate, useNavigationType, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
 import { useLoginPrompt, useMe } from '../../features/auth'
 import { CommentSection } from '../../features/comment/CommentSection'
 import { deletePost, devStageLabel, difficultyLabel, postKey, postTypeLabel, usePost, type PostDetail } from '../../features/post'
@@ -198,16 +198,18 @@ function PostView({ post }: { post: PostDetail }) {
 function RelatedWiki({ postId, recipe }: { postId: number; recipe: boolean }) {
   const documents = usePostWiki(postId)
   const navigation = useNavigationType()
+  const entry = useLocation().key
+  const restoredEntry = useRef<string | null>(null)
   const prefix = `post-wiki-${postId}-`
 
   useEffect(() => {
     const id = window.history.state?.postWikiFocus
-    if (navigation !== 'POP' || documents.isFetching || typeof id !== 'string' || !id.startsWith(prefix)) return
-    window.history.replaceState({ ...window.history.state, postWikiFocus: null }, '')
+    if (navigation !== 'POP' || documents.isFetching || restoredEntry.current === entry || typeof id !== 'string' || !id.startsWith(prefix)) return
+    restoredEntry.current = entry
     if (document.activeElement !== document.body) return
     const target = document.getElementById(id) ?? document.getElementById('post-wiki')
     target?.focus()
-  }, [navigation, documents.isFetching, prefix])
+  }, [navigation, documents.isFetching, entry, prefix])
 
   function rememberLink(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
