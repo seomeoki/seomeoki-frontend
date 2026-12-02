@@ -38,6 +38,7 @@ function setup(onboarding: (body: unknown) => Response) {
 async function passConsent(nickname = '새로온하루') {
   await userEvent.type(await screen.findByLabelText('닉네임'), nickname)
   await userEvent.click(screen.getByRole('checkbox', { name: '이용 약관에 동의해요' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: '개인정보 처리방침에 동의해요' }))
   await userEvent.click(screen.getByRole('checkbox', { name: '위키 공개 라이선스에 동의해요' }))
   await userEvent.click(screen.getByRole('button', { name: '동의하고 시작하기' }))
 }
@@ -54,7 +55,8 @@ describe('온보딩', () => {
     await userEvent.type(await screen.findByLabelText('닉네임'), '새로온하루')
     await userEvent.click(screen.getByRole('checkbox', { name: '이용 약관에 동의해요' }))
     await userEvent.click(screen.getByRole('button', { name: '동의하고 시작하기' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('위키 공개 라이선스에 동의해야 가입할 수 있어요')
+    expect(screen.getByRole('alert')).toHaveTextContent('개인정보 처리방침에 동의해야 가입할 수 있어요')
+    expect(screen.getByRole('link', { name: '위키 공개 라이선스 보기' })).toHaveAttribute('href', '/guide/license')
     expect(screen.getByRole('heading', { name: '처음 오셨네요' })).toBeInTheDocument()
   })
 
@@ -68,7 +70,7 @@ describe('온보딩', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Claude' }))
     await userEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(await screen.findByRole('heading', { name: '요즘 활발한 사람들을 팔로우해 보세요' })).toHaveFocus()
-    expect(calls).toEqual([{ nickname: '새로온하루', topicIds: [7], toolIds: [2] }])
+    expect(calls).toEqual([{ nickname: '새로온하루', topicIds: [7], toolIds: [2], agreed: true }])
   })
 
   it('주제를 고르지 않고 건너뛰면 모든 주제로 저장하고 원래 위치로 돌아간다', async () => {
@@ -78,7 +80,7 @@ describe('온보딩', () => {
     await passConsent()
     await userEvent.click(await screen.findByRole('button', { name: '건너뛰기' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    expect(calls).toEqual([{ nickname: '새로온하루', topicIds: [1, 7], toolIds: [] }])
+    expect(calls).toEqual([{ nickname: '새로온하루', topicIds: [1, 7], toolIds: [], agreed: true }])
   })
 
   it('이미 쓰는 닉네임이면 첫 단계로 돌아가 오류를 보여 준다', async () => {

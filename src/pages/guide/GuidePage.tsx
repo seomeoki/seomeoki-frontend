@@ -6,6 +6,7 @@ const documents: Record<string, string> = {
   rules: '이용 규칙',
   terms: '약관',
   privacy: '개인정보 처리방침',
+  license: '위키 공개 라이선스',
 }
 
 export default function GuidePage() {

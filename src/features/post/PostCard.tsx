@@ -33,9 +33,9 @@ export function PostCard({ post, topicName, pinned }: Props) {
       <div className={styles.body}>
         <div className={styles.text}>
           <h2 id={`post-${post.id}`} className={styles.title}>
-            <Link to={`/posts/${post.id}`} className={styles.link}>{post.title}</Link>
+            <Link to={`/posts/${post.id}`} className={styles.link}>{post.title || post.excerpt.slice(0, 60)}</Link>
           </h2>
-          {!question && <p className={styles.excerpt}>{recipe?.summary || post.excerpt}</p>}
+          {!question && post.title && <p className={styles.excerpt}>{recipe?.summary || post.excerpt}</p>}
         </div>
         {post.thumbnailUrl && (
           <span className={styles.thumb}>

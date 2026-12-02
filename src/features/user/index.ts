@@ -12,6 +12,7 @@ export {
   type FollowKind,
   type OnboardingInput,
   type ProfileInput,
+  type Person,
   type Profile,
   type TriedRecord,
 } from './api'

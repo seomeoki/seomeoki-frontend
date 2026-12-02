@@ -36,7 +36,7 @@ export default function FollowsPage() {
       <InfiniteList
         query={query}
         noun="사람"
-        renderItem={(person) => <PersonRow key={person.id} person={person} />}
+        renderItem={(person) => <PersonRow key={person.user.id ?? person.user.nickname} person={person} />}
         empty={
           <div className={styles.empty}>
             <UserRound aria-hidden />

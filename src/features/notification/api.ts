@@ -14,6 +14,9 @@ export type Notification = {
   message?: string | null
   read: boolean
   createdAt: string
+  // 댓글과 멘션 알림에서 그 댓글이 달린 글이나 위키 문서
+  postId?: number | null
+  wikiSlug?: string | null
 }
 
 export const notificationsKey = ['notifications', 'list'] as const

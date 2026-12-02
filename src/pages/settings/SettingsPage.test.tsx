@@ -55,7 +55,7 @@ describe('프로필 편집과 설정', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ChatGPT' }))
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/users/%EB%94%94%EC%9E%90%EC%9D%B8%ED%95%98%EB%8A%94%ED%95%98%EB%A3%A8'))
-    expect(bodies).toEqual([{ nickname: '디자인하는하루', bio: '화면 문구를 다듬어요', profileImageUrl: '', toolIds: [2, 1] }])
+    expect(bodies).toEqual([{ nickname: '디자인하는하루', bio: '화면 문구를 다듬어요', profileImageUrl: '', toolIds: [2, 1], topicIds: [] }])
   })
 
   it('이미 쓰는 닉네임이면 입력칸에 오류를 보여 주고 입력을 유지한다', async () => {

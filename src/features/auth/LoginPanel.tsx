@@ -16,11 +16,11 @@ export function LoginPanel({ returnTo }: Props) {
         <Button variant="secondary" onClick={() => startLogin('kakao', returnTo)}>카카오로 계속하기</Button>
       </div>
       <p className={styles.note}>
-        계속하면 이용 약관과 위키 공개 라이선스에 동의하게 돼요. 위키에 쓴 글은 탈퇴한 뒤에도 익명으로 남아요
+        처음이면 가입할 때 이용 약관, 개인정보 처리방침, 위키 공개 라이선스에 동의를 받아요
       </p>
       <p className={styles.links}>
         <Link to="/guide/terms">이용 약관 보기</Link>
-        <Link to="/guide/rules">라이선스 보기</Link>
+        <Link to="/guide/privacy">개인정보 처리방침 보기</Link>
       </p>
     </div>
   )

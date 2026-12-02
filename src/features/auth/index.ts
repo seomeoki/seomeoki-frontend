@@ -1,3 +1,4 @@
+export { LogoutButton } from './LogoutButton'
 export { fetchMe, logout, meQueryKey, unreadCountQueryKey, useMe, useUnreadCount, type Me } from './api'
 export { LoginModal } from './LoginModal'
 export { LoginPanel } from './LoginPanel'

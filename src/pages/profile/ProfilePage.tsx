@@ -1,12 +1,11 @@
-import { useRef, useState } from 'react'
 import { Pencil, UserRound } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { useMe } from '../../features/auth'
+import { LogoutButton, useMe } from '../../features/auth'
 import { PostList } from '../../features/post'
 import { useTools } from '../../features/topic/api'
 import { FollowButton, TriedRecordRow, useProfile, useSavedPosts, useUserPosts, useUserTried, type Profile } from '../../features/user'
 import { ApiError } from '../../shared/api'
-import { Avatar, Button, ConfirmModal, InfiniteList, Tag, buttonClass } from '../../shared/ui'
+import { Avatar, Button, InfiniteList, Tag, buttonClass } from '../../shared/ui'
 import NotFoundPage from '../not-found/NotFoundPage'
 import styles from './ProfilePage.module.css'
 
@@ -39,20 +38,7 @@ export default function ProfilePage() {
 }
 
 function ProfileHeader({ profile, mine }: { profile: Profile; mine: boolean }) {
-  const [confirming, setConfirming] = useState(false)
-  const resolver = useRef<(ok: boolean) => void>(null)
   const base = `/users/${encodeURIComponent(profile.nickname)}`
-
-  // 언팔로우는 상대에게 알림이 가지 않지만 피드가 바뀌므로 한 번 묻는다
-  const confirmUnfollow = () =>
-    new Promise<boolean>((resolve) => {
-      resolver.current = resolve
-      setConfirming(true)
-    })
-  const answer = (ok: boolean) => {
-    setConfirming(false)
-    resolver.current?.(ok)
-  }
 
   return (
     <header className={styles.header}>
@@ -86,21 +72,16 @@ function ProfileHeader({ profile, mine }: { profile: Profile; mine: boolean }) {
         </div>
       )}
       {mine ? (
-        <Link to="/settings" className={`${buttonClass('secondary')} ${styles.wide}`}>
-          <Pencil aria-hidden />
-          프로필 편집
-        </Link>
+        <div className={styles.actions}>
+          <Link to="/settings" className={`${buttonClass('secondary')} ${styles.wide}`}>
+            <Pencil aria-hidden />
+            프로필 편집
+          </Link>
+          <LogoutButton className={styles.wide} />
+        </div>
       ) : (
-        <FollowButton nickname={profile.nickname} following={profile.following} confirmUnfollow={confirmUnfollow} wide />
+        <FollowButton nickname={profile.nickname} following={profile.following} wide />
       )}
-      <ConfirmModal
-        open={confirming}
-        title="팔로우를 끊을까요?"
-        body={`${profile.nickname}님의 새 글이 팔로잉 탭에 더 이상 보이지 않아요. 상대에게는 알림이 가지 않아요`}
-        confirmLabel="팔로우 끊기"
-        onConfirm={() => answer(true)}
-        onCancel={() => answer(false)}
-      />
     </header>
   )
 }

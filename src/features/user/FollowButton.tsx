@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Plus } from 'lucide-react'
-import { Button, useToast } from '../../shared/ui'
+import { Button, ConfirmModal, useToast } from '../../shared/ui'
 import { useLoginPrompt, useMe } from '../auth'
 import { setFollow } from './api'
 import styles from './FollowButton.module.css'
@@ -9,14 +9,13 @@ import styles from './FollowButton.module.css'
 type Props = {
   nickname: string
   following: boolean
-  // 언팔로우 전에 확인을 받을 때 쓴다. false를 돌려주면 그만둔다
-  confirmUnfollow?: () => Promise<boolean>
   wide?: boolean
 }
 
 // 누르는 즉시 바꾸고 실패하면 되돌린 뒤 알린다
-export function FollowButton({ nickname, following, confirmUnfollow, wide }: Props) {
+export function FollowButton({ nickname, following, wide }: Props) {
   const [state, setState] = useState(following)
+  const [confirming, setConfirming] = useState(false)
   const [pending, setPending] = useState(false)
   const { data: me } = useMe()
   const requestLogin = useLoginPrompt()
@@ -32,14 +31,20 @@ export function FollowButton({ nickname, following, confirmUnfollow, wide }: Pro
 
   if (me?.nickname === nickname) return null
 
-  async function toggle() {
+  // 팔로우 취소는 한 번 묻는다
+  function click() {
     if (pending) return
     if (!me) {
       requestLogin(`${nickname}님을 팔로우하려면 로그인해 주세요`)
       return
     }
+    if (state) setConfirming(true)
+    else toggle()
+  }
+
+  async function toggle() {
+    setConfirming(false)
     const next = !state
-    if (!next && confirmUnfollow && !(await confirmUnfollow())) return
     setState(next)
     setPending(true)
     try {
@@ -55,15 +60,25 @@ export function FollowButton({ nickname, following, confirmUnfollow, wide }: Pro
   }
 
   return (
+    <>
     <Button
       variant="secondary"
       className={`${wide ? styles.wide : styles.compact} ${state ? '' : styles.follow}`}
       icon={state ? <Check aria-hidden /> : <Plus aria-hidden />}
       aria-pressed={state}
       aria-label={`${nickname} ${state ? '팔로잉' : '팔로우'}`}
-      onClick={toggle}
+      onClick={click}
     >
       {state ? '팔로잉' : '팔로우'}
     </Button>
+    <ConfirmModal
+      open={confirming}
+      title="팔로우를 끊을까요?"
+      body={`${nickname}님의 새 글이 팔로잉 탭에 더 이상 보이지 않아요. 상대에게는 알림이 가지 않아요`}
+      confirmLabel="팔로우 끊기"
+      onConfirm={toggle}
+      onCancel={() => setConfirming(false)}
+    />
+    </>
   )
 }
