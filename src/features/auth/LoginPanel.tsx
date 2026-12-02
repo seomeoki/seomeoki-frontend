@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { startLogin, type Provider } from './login'
+import { useState } from 'react'
+import { Link, useLocation, useMatch } from 'react-router'
+import { peekReturnTo, type Provider } from './login'
+import { useLoginAttempt } from './loginPrompt'
 import kakaoLogo from './assets/kakao.svg'
 import naverLogo from './assets/naver.svg'
 import googleLogo from './assets/google.svg'
@@ -15,35 +16,19 @@ const providers = [
   { id: 'google', label: 'Google로 로그인', logo: googleLogo, spinner: googleLoading },
 ] as const
 
-type Props = {
-  returnTo: string
-}
-
 // 로그인 화면과 로그인 안내 창이 함께 쓰는 단추와 동의 안내
-export function LoginPanel({ returnTo }: Props) {
-  const [pending, setPending] = useState<Provider | null>(null)
+export function LoginPanel() {
+  const { pending, begin } = useLoginAttempt()
+  const { pathname, search, hash } = useLocation()
+  const onLoginPage = useMatch('/login')
   const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    const reset = () => setPending(null)
-    function restore(event: PageTransitionEvent) {
-      if (event.persisted) reset()
-    }
-    window.addEventListener('pageshow', restore)
-    window.navigation?.addEventListener('navigateerror', reset)
-    return () => {
-      window.removeEventListener('pageshow', restore)
-      window.navigation?.removeEventListener('navigateerror', reset)
-    }
-  }, [])
 
   function login(provider: Provider) {
     setFailed(false)
-    setPending(provider)
     try {
-      startLogin(provider, returnTo)
+      const returnTo = onLoginPage ? peekReturnTo() ?? '/' : `${pathname}${search}${hash}`
+      begin(provider, returnTo)
     } catch {
-      setPending(null)
       setFailed(true)
     }
   }
@@ -56,7 +41,7 @@ export function LoginPanel({ returnTo }: Props) {
             key={id}
             type="button"
             className={`${styles.socialButton} ${styles[id]} text-label-1`}
-            data-autofocus={id === 'kakao' || undefined}
+            data-autofocus={(pending === null && id === 'kakao') || undefined}
             disabled={pending !== null}
             aria-busy={pending === id || undefined}
             onClick={() => login(id)}
