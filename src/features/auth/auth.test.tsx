@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
@@ -116,6 +116,41 @@ describe('공통 레이아웃의 로그인 처리', () => {
     fireEvent(window, new window.PageTransitionEvent('pageshow', { persisted: true }))
     expect(within(main).queryByRole('button', { busy: true })).toBeNull()
     expectLoginButtons(main)
+    await userEvent.click(naver)
+    expect(window.location.assign).toHaveBeenNthCalledWith(2, '/oauth2/authorization/naver')
+  })
+
+  it('인증 응답이 10초 넘게 걸려도 다른 제공자의 인증을 시작하지 않는다', async () => {
+    mockApi(() => unauthorized())
+    renderRoutes(routes, '/login')
+    const buttons = within(await screen.findByRole('main')).getAllByRole('button')
+    const [kakao, naver] = buttons
+    vi.stubGlobal('location', { assign: vi.fn() })
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(kakao)
+      act(() => { vi.advanceTimersByTime(12000) })
+      fireEvent(window, new window.PageTransitionEvent('pageshow', { persisted: false }))
+      for (const button of buttons) expect(button).toBeDisabled()
+      expect(kakao).toHaveAttribute('aria-busy', 'true')
+      fireEvent.click(naver)
+      expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/oauth2/authorization/kakao')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('브라우저가 인증 이동 실패를 알리면 다른 제공자로 다시 시도할 수 있다', async () => {
+    mockApi(() => unauthorized())
+    const navigation = new EventTarget()
+    vi.stubGlobal('navigation', navigation)
+    vi.stubGlobal('location', { assign: vi.fn() })
+    renderRoutes(routes, '/login')
+    const kakao = await screen.findByRole('button', { name: '카카오 로그인' })
+    const naver = screen.getByRole('button', { name: '네이버 로그인' })
+    await userEvent.click(kakao)
+    expect(naver).toBeDisabled()
+    act(() => { navigation.dispatchEvent(new Event('navigateerror')) })
     await userEvent.click(naver)
     expect(window.location.assign).toHaveBeenNthCalledWith(2, '/oauth2/authorization/naver')
   })
