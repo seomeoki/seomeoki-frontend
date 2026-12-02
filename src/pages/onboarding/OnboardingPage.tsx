@@ -4,9 +4,9 @@ import { ArrowLeft, Pencil, TriangleAlert } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { LoginRequired, logout, meQueryKey, takeReturnTo, useMe } from '../../features/auth'
 import { useTools, useTopics, type TaxonomyItem } from '../../features/topic/api'
-import { FollowButton, saveOnboarding, useRecommendedPeople } from '../../features/user'
+import { PersonList, PersonRow, saveOnboarding, useRecommendedPeople } from '../../features/user'
 import { ApiError } from '../../shared/api'
-import { Avatar, Button, Checkbox, Chip, IconButton, Input, buttonClass } from '../../shared/ui'
+import { Button, Checkbox, Chip, IconButton, Input, buttonClass } from '../../shared/ui'
 import styles from './OnboardingPage.module.css'
 
 type Step = 'consent' | 'topics' | 'tools' | 'people' | 'welcome'
@@ -283,18 +283,9 @@ function PeopleStep({ headingRef, onStart }: { headingRef: React.RefObject<HTMLH
           <p className={styles.description}>고른 주제에서 글과 답변을 자주 올리는 사람들이에요</p>
           {people.isPending && <p className={styles.description} role="status">불러오는 중이에요</p>}
           {people.data?.length === 0 && <p className={styles.description}>아직 추천할 사람이 없어요. 먼저 시작해 보세요</p>}
-          <ul className={styles.people}>
-            {people.data?.map((person) => (
-              <li key={person.id} className={styles.person}>
-                <Avatar nickname={person.nickname} src={person.profileImageUrl} size={40} />
-                <div className={styles.personText}>
-                  <p className="text-body-2-strong">{person.nickname}</p>
-                  {person.bio && <p className={styles.bio}>{person.bio}</p>}
-                </div>
-                <FollowButton nickname={person.nickname} following={person.following} />
-              </li>
-            ))}
-          </ul>
+          <PersonList>
+            {people.data?.map((person) => <PersonRow key={person.id} person={person} />)}
+          </PersonList>
         </>
       )}
       <div className={styles.footer}>
