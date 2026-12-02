@@ -56,7 +56,12 @@ describe('온보딩', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: '이용 약관에 동의해요' }))
     await userEvent.click(screen.getByRole('button', { name: '동의하고 시작하기' }))
     expect(screen.getByRole('alert')).toHaveTextContent('개인정보 처리방침에 동의해야 가입할 수 있어요')
-    expect(screen.getByRole('link', { name: '위키 공개 라이선스 보기' })).toHaveAttribute('href', '/guide/license')
+    for (const [name, doc] of [['이용 약관', 'terms'], ['개인정보 처리방침', 'privacy'], ['위키 공개 라이선스', 'license']]) {
+      const link = screen.getByRole('link', { name: `${name} 새 탭에서 보기` })
+      expect(link).toHaveAttribute('href', `/guide/${doc}`)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener')
+    }
     expect(screen.getByRole('heading', { name: '처음 오셨네요' })).toBeInTheDocument()
   })
 
