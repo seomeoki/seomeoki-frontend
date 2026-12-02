@@ -10,24 +10,26 @@ import { postKey } from '../post/detail'
 import type { Author } from '../post/types'
 import { MoreMenu } from '../reaction/ReactionBar'
 import { ReportModal } from '../report/ReportModal'
-import { acceptComment, commentsKey, createComment, deleteComment, updateComment, useComments, type Comment } from './api'
+import { acceptComment, commentsKey, createComment, deleteComment, updateComment, useComments, type Comment, type CommentTarget } from './api'
 import { CommentForm } from './CommentForm'
 import { splitMentions } from './mention'
 import styles from './Comment.module.css'
 
 type Props = {
-  postId: number
+  // 글 번호나 위키 문서
+  postId: CommentTarget
   postAuthorId: number | null
   question: boolean
   acceptedCommentId: number | null
   // 상세 화면이 보여 준 작성자. 멘션 후보에 넣는다
-  postAuthor: Author
+  postAuthor?: Author
+  placeholder?: string
 }
 
 const flatten = (list: Comment[]): Comment[] => list.flatMap((c) => [c, ...c.replies])
 
-// 글 상세의 댓글. 질문이면 답변으로 부르고 채택된 답변을 맨 위에 둔다
-export function CommentSection({ postId, postAuthorId, question, acceptedCommentId, postAuthor }: Props) {
+// 글 상세와 위키 문서의 댓글. 질문이면 답변으로 부르고 채택된 답변을 맨 위에 둔다
+export function CommentSection({ postId, postAuthorId, question, acceptedCommentId, postAuthor, placeholder }: Props) {
   const comments = useComments(postId)
   const { data: me } = useMe()
   const requestLogin = useLoginPrompt()
@@ -43,7 +45,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
   const noun = question ? '답변' : '댓글'
   const all = flatten(comments.data ?? [])
   const visible = all.filter((c) => !c.removed)
-  const participants = [postAuthor, ...visible.map((c) => c.author).filter((a): a is Author => Boolean(a))]
+  const participants = [...(postAuthor ? [postAuthor] : []), ...visible.map((c) => c.author).filter((a): a is Author => Boolean(a))]
   const known = new Set(participants.map((a) => a.nickname))
   const isQuestionAuthor = question && Boolean(me && me.id === postAuthorId)
   const accepted = acceptedCommentId ? all.find((c) => c.id === acceptedCommentId && !c.removed) : undefined
@@ -59,7 +61,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
   async function refresh() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
-      queryClient.invalidateQueries({ queryKey: postKey(postId) }),
+      typeof postId === 'number' && queryClient.invalidateQueries({ queryKey: postKey(postId) }),
     ])
   }
 
@@ -82,7 +84,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
     if (!accepting) return
     setPending(true)
     try {
-      await acceptComment(postId, accepting.id)
+      if (typeof postId === 'number') await acceptComment(postId, accepting.id)
       await refresh()
       toast({ kind: 'success', message: '답변을 채택했어요' })
     } catch (error) {
@@ -238,7 +240,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
         <CommentForm
           me={me}
           submitLabel="등록"
-          placeholder={`${noun}을 남겨 주세요`}
+          placeholder={placeholder ?? `${noun}을 남겨 주세요`}
           participants={participants}
           onSubmit={async (body, confirm) => {
             await createComment(postId, body, null, confirm)

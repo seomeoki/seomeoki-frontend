@@ -15,14 +15,20 @@ export type Comment = {
   replies: Comment[]
 }
 
-export const commentsKey = (postId: number) => ['comments', postId] as const
+// 댓글이 달리는 곳. 글은 번호, 위키 문서는 slug
+export type CommentTarget = number | { wikiSlug: string }
 
-export function useComments(postId: number) {
-  return useQuery({ queryKey: commentsKey(postId), queryFn: ({ signal }) => api<Comment[]>(`/posts/${postId}/comments`, { signal }) })
+const commentsPath = (target: CommentTarget) =>
+  typeof target === 'number' ? `/posts/${target}/comments` : `/wiki/${encodeURIComponent(target.wikiSlug)}/comments`
+
+export const commentsKey = (target: CommentTarget) => ['comments', target] as const
+
+export function useComments(target: CommentTarget) {
+  return useQuery({ queryKey: commentsKey(target), queryFn: ({ signal }) => api<Comment[]>(commentsPath(target), { signal }) })
 }
 
-export function createComment(postId: number, body: string, parentId: number | null, confirm?: boolean) {
-  return api<Comment>(`/posts/${postId}/comments`, { method: 'POST', body: { body, parentId: parentId ?? undefined, confirm } })
+export function createComment(target: CommentTarget, body: string, parentId: number | null, confirm?: boolean) {
+  return api<Comment>(commentsPath(target), { method: 'POST', body: { body, parentId: parentId ?? undefined, confirm } })
 }
 
 export function updateComment(id: number, body: string, confirm?: boolean) {
