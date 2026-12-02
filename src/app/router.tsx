@@ -33,6 +33,7 @@ export const routes: RouteObject[] = [
           { path: 'wiki/:slug', ...page(() => import('../pages/wiki-doc/WikiDocPage')) },
           { path: 'wiki/:slug/edit', ...page(() => import('../pages/wiki-edit/WikiEditPage')) },
           { path: 'wiki/:slug/history', ...page(() => import('../pages/wiki-history/WikiHistoryPage')) },
+          { path: 'login', ...page(() => import('../pages/login/LoginPage')) },
           { path: 'onboarding', ...page(() => import('../pages/onboarding/OnboardingPage')) },
           { path: 'settings', ...page(() => import('../pages/settings/SettingsPage')) },
           { path: 'admin', ...page(() => import('../pages/admin/AdminPage')) },

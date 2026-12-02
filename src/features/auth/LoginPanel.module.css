@@ -1,0 +1,31 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.buttons button {
+  width: 100%;
+}
+
+.note {
+  font: 400 13px/20px var(--font-sans);
+  color: var(--color-text-secondary);
+}
+
+.links {
+  display: flex;
+  gap: var(--space-16);
+  font: 500 13px/16px var(--font-sans);
+}
+
+.links a {
+  color: var(--color-text-brand);
+  text-decoration: underline;
+}
