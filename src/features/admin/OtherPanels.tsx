@@ -1,0 +1,315 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Plus, TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router'
+import { useProfile } from '../user'
+import { editorName, useWikiDoc, useWikiRecent, wikiPath, type Revision } from '../wiki/api'
+import { ApiError } from '../../shared/api'
+import { Button, ConfirmModal, InfiniteList, Input, Select, Tag, Textarea, useToast } from '../../shared/ui'
+import { REASON_MAX, createTaxonomy, lockWiki, restrictUser, updateTaxonomy, useAdminTaxonomy, useEmptySearches, useToolRequests, type AdminTaxonomyItem, type TaxonomyKind } from './api'
+import styles from './Admin.module.css'
+
+const stamp = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+
+// 계정 제한. 닉네임으로 회원을 찾아 제한하거나 푼다
+export function UsersPanel() {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const [text, setText] = useState('')
+  const [nickname, setNickname] = useState('')
+  const profile = useProfile(nickname)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string>()
+  const [pending, setPending] = useState<'restrict' | 'release' | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function run() {
+    if (!profile.data || !pending) return
+    setBusy(true)
+    try {
+      await restrictUser(profile.data.id, pending === 'restrict', reason.trim())
+      await queryClient.invalidateQueries({ queryKey: ['profile', nickname] })
+      toast({ kind: 'success', message: pending === 'restrict' ? `${nickname}님의 계정을 제한했어요` : `${nickname}님의 제한을 풀었어요` })
+      setReason('')
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : ''
+      setError(code === 'CANNOT_RESTRICT_ADMIN' ? '운영자 계정은 제한할 수 없어요' : code === 'USER_NOT_FOUND' ? '찾을 수 없는 회원이에요' : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요')
+    } finally {
+      setBusy(false)
+      setPending(null)
+    }
+  }
+
+  return (
+    <section className={styles.panel} aria-labelledby="admin-title">
+      <h1 id="admin-title" className="text-title-2">계정 제한</h1>
+      <p className={styles.lead}>제한된 회원은 글, 댓글, 위키를 쓸 수 없고 읽기만 할 수 있어요. 제한 사유는 회원에게 알림으로 전달돼요. 운영자 계정은 제한할 수 없어요.</p>
+      <form className={styles.form} onSubmit={(e) => { e.preventDefault(); setError(undefined); setNickname(text.trim()) }}>
+        <Input label="닉네임" value={text} onChange={(e) => setText(e.target.value)} maxLength={20} />
+        <Button type="submit" variant="secondary" disabled={!text.trim()}>회원 찾기</Button>
+      </form>
+      {nickname && (
+        <div className={styles.card}>
+          {profile.isPending ? <p className={styles.muted} role="status">회원을 찾는 중이에요</p>
+            : profile.isError ? <p className={styles.error} role="alert">{profile.error instanceof ApiError && profile.error.status === 404 ? '찾을 수 없는 회원이에요' : '회원을 불러오지 못했어요'}</p>
+              : (
+                <>
+                  <p><Link to={`/users/${encodeURIComponent(profile.data.nickname)}`} className="text-body-2-strong">{profile.data.nickname}</Link></p>
+                  <Textarea label="제한 사유" value={reason} onChange={(e) => { setReason(e.target.value); setError(undefined) }} maxLength={REASON_MAX} showCounter rows={2} error={error} />
+                  <div className={styles.actions}>
+                    <Button variant="secondary" onClick={() => (reason.trim() ? setPending('restrict') : setError('제한 사유를 적어 주세요'))}>계정 제한하기</Button>
+                    <Button variant="secondary" onClick={() => setPending('release')}>제한 풀기</Button>
+                  </div>
+                </>
+              )}
+        </div>
+      )}
+      <ConfirmModal
+        open={pending !== null}
+        kind={pending === 'restrict' ? 'destructive' : 'default'}
+        title={pending === 'restrict' ? `${nickname}님의 계정을 제한할까요?` : `${nickname}님의 제한을 풀까요?`}
+        body={pending === 'restrict' ? '쓰기가 막히고 회원에게 사유가 전달돼요. 나중에 풀 수 있어요' : '다시 글과 댓글, 위키를 쓸 수 있게 돼요'}
+        confirmLabel={pending === 'restrict' ? '제한하기' : '제한 풀기'}
+        loading={busy}
+        onConfirm={run}
+        onCancel={() => setPending(null)}
+      />
+    </section>
+  )
+}
+
+// 분류 관리. 쓰인 분류는 지우지 않고 꺼 둔다. slug는 바꿀 수 없다
+export function TaxonomyPanel() {
+  const [kind, setKind] = useState<TaxonomyKind>('topics')
+  return (
+    <section className={styles.panel} aria-labelledby="admin-title">
+      <h1 id="admin-title" className="text-title-2">분류 관리</h1>
+      <p className={styles.lead}>주제와 도구를 더하고 이름과 순서를 바꿔요. 이미 글에 쓰인 분류는 지우지 않고 꺼 둬요. 주소에 쓰이는 영문 이름은 만든 뒤 바꿀 수 없어요.</p>
+      <div className={styles.tabs} role="tablist" aria-label="분류 종류">
+        {(['topics', 'tools'] as const).map((k) => (
+          <Button key={k} role="tab" aria-selected={kind === k} variant={kind === k ? 'secondary' : 'ghost'} onClick={() => setKind(k)}>{k === 'topics' ? '주제' : '도구'}</Button>
+        ))}
+      </div>
+      <TaxonomyList key={kind} kind={kind} />
+      {kind === 'tools' && <ToolRequests />}
+    </section>
+  )
+}
+
+function TaxonomyList({ kind }: { kind: TaxonomyKind }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const list = useAdminTaxonomy(kind)
+  const noun = kind === 'topics' ? '주제' : '도구'
+  const [form, setForm] = useState({ slug: '', name: '', sortOrder: '' })
+  const [errors, setErrors] = useState<{ slug?: string; name?: string }>({})
+  const [turningOff, setTurningOff] = useState<AdminTaxonomyItem | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['admin', kind] }), queryClient.invalidateQueries({ queryKey: [kind] })])
+
+  async function add() {
+    const e = {
+      slug: /^[a-z0-9]+(-[a-z0-9]+)*$/.test(form.slug) ? undefined : '영문 소문자, 숫자, 붙임표로 적어 주세요',
+      name: form.name.trim() ? undefined : '이름을 적어 주세요',
+    }
+    setErrors(e)
+    if (e.slug || e.name) return
+    setBusy(true)
+    try {
+      await createTaxonomy(kind, { slug: form.slug, name: form.name.trim(), sortOrder: form.sortOrder ? Number(form.sortOrder) : undefined })
+      await refresh()
+      toast({ kind: 'success', message: `${noun}를 더했어요` })
+      setForm({ slug: '', name: '', sortOrder: '' })
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'SLUG_TAKEN') setErrors({ slug: '이미 쓰고 있는 영문 이름이에요' })
+      else toast({ kind: 'error', message: `${noun}를 더하지 못했어요. 잠시 뒤 다시 시도해 주세요` })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function change(item: AdminTaxonomyItem, patch: { name?: string; sortOrder?: number; active?: boolean }) {
+    try {
+      await updateTaxonomy(kind, item.id, patch)
+      await refresh()
+      toast({ kind: 'success', message: patch.active === false ? `${item.name}을 꺼 뒀어요` : patch.active ? `${item.name}을 다시 켰어요` : '바꿨어요' })
+    } catch {
+      toast({ kind: 'error', message: '바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요' })
+    } finally {
+      setTurningOff(null)
+    }
+  }
+
+  return (
+    <>
+      <form className={styles.form} onSubmit={(e) => { e.preventDefault(); add() }} aria-label={`${noun} 추가`}>
+        <Input label="영문 이름" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value.trim() })} maxLength={50} error={errors.slug} placeholder="daily-life" />
+        <Input label="이름" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={50} error={errors.name} />
+        <Input label="순서" inputMode="numeric" value={form.sortOrder} onChange={(e) => setForm({ ...form, sortOrder: e.target.value.replace(/\D/g, '') })} />
+        <Button type="submit" icon={<Plus aria-hidden />} loading={busy}>{noun} 추가</Button>
+      </form>
+      {list.isPending ? <p className={styles.muted} role="status">불러오는 중이에요</p>
+        : list.isError ? <div role="alert"><p className={styles.error}>{noun}를 불러오지 못했어요</p><Button variant="secondary" onClick={() => list.refetch()}>다시 시도</Button></div>
+          : (
+            <table className={styles.table}>
+              <thead><tr><th>이름</th><th>영문 이름</th><th>순서</th><th>상태</th><th>바꾸기</th></tr></thead>
+              <tbody>
+                {list.data.map((item) => <TaxonomyRow key={item.id} item={item} onChange={(p) => change(item, p)} onTurnOff={() => setTurningOff(item)} />)}
+              </tbody>
+            </table>
+          )}
+      <ConfirmModal
+        open={turningOff !== null}
+        title={`${turningOff?.name ?? ''}을 꺼 둘까요?`}
+        body="새 글과 프로필에서 고를 수 없게 돼요. 이미 쓰인 글에는 그대로 남고 나중에 다시 켤 수 있어요"
+        confirmLabel="꺼 두기"
+        onConfirm={() => turningOff && change(turningOff, { active: false })}
+        onCancel={() => setTurningOff(null)}
+      />
+    </>
+  )
+}
+
+function TaxonomyRow({ item, onChange, onTurnOff }: { item: AdminTaxonomyItem; onChange: (p: { name?: string; sortOrder?: number; active?: boolean }) => void; onTurnOff: () => void }) {
+  const [name, setName] = useState(item.name)
+  const [order, setOrder] = useState(String(item.sortOrder))
+  const changed = name.trim() !== item.name || Number(order) !== item.sortOrder
+  return (
+    <tr>
+      <td><input className={styles.cellInput} aria-label={`${item.name} 이름`} value={name} maxLength={50} onChange={(e) => setName(e.target.value)} /></td>
+      <td>{item.slug}</td>
+      <td><input className={styles.cellInput} aria-label={`${item.name} 순서`} inputMode="numeric" value={order} onChange={(e) => setOrder(e.target.value.replace(/\D/g, ''))} size={3} /></td>
+      <td>{item.active ? <Tag kind="success">사용 중</Tag> : <Tag kind="neutral">꺼 둠</Tag>}</td>
+      <td className={styles.actions}>
+        <Button variant="secondary" disabled={!changed || !name.trim()} onClick={() => onChange({ name: name.trim(), sortOrder: Number(order) })}>저장</Button>
+        {item.active ? <Button variant="ghost" onClick={onTurnOff}>꺼 두기</Button> : <Button variant="ghost" onClick={() => onChange({ active: true })}>다시 켜기</Button>}
+      </td>
+    </tr>
+  )
+}
+
+// 회원이 글쓰기에서 보낸 도구 추가 요청. 서버 API가 아직 없으면 그렇게 알린다
+function ToolRequests() {
+  const requests = useToolRequests()
+  return (
+    <section className={styles.card} aria-labelledby="tool-requests">
+      <h2 id="tool-requests" className="text-headline">도구 추가 요청</h2>
+      {requests.isPending ? <p className={styles.muted} role="status">불러오는 중이에요</p>
+        : requests.isError ? (
+          <div className={styles.notice} role="alert">
+            <TriangleAlert aria-hidden />
+            <div>
+              <p>도구 추가 요청을 불러오지 못했어요</p>
+              <Button variant="ghost" onClick={() => requests.refetch()}>다시 시도</Button>
+            </div>
+          </div>
+        ) : requests.data.length === 0 ? <p className={styles.muted}>받은 요청이 없어요</p>
+          : (
+            <ul className={styles.list}>
+              {requests.data.map((r) => (
+                <li key={r.id} className={styles.row}>
+                  <span className="text-body-2-strong">{r.name}</span>
+                  <span className={styles.muted}>{[r.requesterNickname, r.createdAt && stamp.format(new Date(r.createdAt))].filter(Boolean).join(', ')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+    </section>
+  )
+}
+
+// 위키 최근 수정과 문서 잠금
+export function WikiPanel() {
+  const recent = useWikiRecent()
+  const [locking, setLocking] = useState<string | null>(null)
+  return (
+    <section className={styles.panel} aria-labelledby="admin-title">
+      <h1 id="admin-title" className="text-title-2">위키 최근 수정</h1>
+      <p className={styles.lead}>모든 문서의 최근 수정이에요. 바뀐 부분을 비교하고 되돌리거나, 잘못된 수정이 반복되면 문서를 잠가요.</p>
+      <InfiniteList
+        query={recent}
+        noun="최근 수정"
+        empty={<p className={styles.muted}>아직 고친 문서가 없어요</p>}
+        renderItem={(r: Revision) => (
+          <li key={r.id} className={styles.row}>
+            <div>
+              <Link to={wikiPath(r.slug)} className="text-body-2-strong">{r.title}</Link>
+              <p className={styles.muted}>{r.revisionNo}판, {editorName(r.editor)}, {stamp.format(new Date(r.createdAt))}{r.summary ? `, ${r.summary}` : ''}</p>
+            </div>
+            <div className={styles.actions}>
+              {r.revisionNo > 1 && <Link to={`${wikiPath(r.slug)}/history?from=${r.revisionNo - 1}&to=${r.revisionNo}`} className={styles.textLink}>비교와 되돌리기</Link>}
+              <Button variant="ghost" onClick={() => setLocking(r.slug)} aria-label={`${r.title} 잠금 바꾸기`}>잠금</Button>
+            </div>
+          </li>
+        )}
+      />
+      {locking && <LockDialog slug={locking} onClose={() => setLocking(null)} />}
+    </section>
+  )
+}
+
+function LockDialog({ slug, onClose }: { slug: string; onClose: () => void }) {
+  const doc = useWikiDoc(slug)
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  if (!doc.data) return null
+  const locked = doc.data.locked
+  return (
+    <ConfirmModal
+      open
+      kind={locked ? 'default' : 'destructive'}
+      title={locked ? `${doc.data.title} 문서의 잠금을 풀까요?` : `${doc.data.title} 문서를 잠글까요?`}
+      body={locked ? '회원이면 누구나 다시 고칠 수 있어요' : '운영자만 고칠 수 있게 돼요. 회원은 댓글로 고칠 내용을 남길 수 있어요'}
+      confirmLabel={locked ? '잠금 풀기' : '잠그기'}
+      loading={busy}
+      onConfirm={async () => {
+        setBusy(true)
+        try {
+          await lockWiki(slug, !locked)
+          await queryClient.invalidateQueries({ queryKey: ['wiki', slug] })
+          toast({ kind: 'success', message: locked ? '잠금을 풀었어요' : '문서를 잠갔어요' })
+          onClose()
+        } catch {
+          toast({ kind: 'error', message: '바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요' })
+          setBusy(false)
+        }
+      }}
+      onCancel={onClose}
+    />
+  )
+}
+
+// 결과 없는 검색어. 많이 나온 순서
+export function SearchLogsPanel() {
+  const [days, setDays] = useState(30)
+  const logs = useEmptySearches(days)
+  return (
+    <section className={styles.panel} aria-labelledby="admin-title">
+      <h1 id="admin-title" className="text-title-2">결과 없는 검색어</h1>
+      <p className={styles.lead}>찾는 사람은 있는데 글이나 위키 문서가 없는 검색어예요. 많이 나온 순서로 보여요.</p>
+      <div className={styles.form}>
+        <Select label="기간" value={String(days)} onChange={(e) => setDays(Number(e.target.value))} options={[7, 30, 90].map((d) => ({ value: String(d), label: `최근 ${d}일` }))} />
+      </div>
+      {logs.isPending ? <p className={styles.muted} role="status">불러오는 중이에요</p>
+        : logs.isError ? <div role="alert"><p className={styles.error}>검색어를 불러오지 못했어요</p><Button variant="secondary" onClick={() => logs.refetch()}>다시 시도</Button></div>
+          : logs.data.length === 0 ? <p className={styles.muted}>결과 없는 검색어가 없어요</p>
+            : (
+              <table className={styles.table}>
+                <thead><tr><th>검색어</th><th>횟수</th><th>마지막 검색</th></tr></thead>
+                <tbody>
+                  {logs.data.map((l) => (
+                    <tr key={l.query}>
+                      <td><Link to={`/search?q=${encodeURIComponent(l.query)}`}>{l.query}</Link></td>
+                      <td>{l.count}번</td>
+                      <td>{stamp.format(new Date(l.lastSearchedAt))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+    </section>
+  )
+}
+
