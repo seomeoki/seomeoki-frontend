@@ -51,3 +51,10 @@
     grid-template-columns: 240px minmax(0, 1fr);
   }
 }
+
+/* 오른쪽 모아 보기가 있는 화면은 넓은 화면에서 본문을 넓힌다 */
+@media (min-width: 1200px) {
+  .main:has([data-wide]) {
+    max-width: calc(var(--size-content-max) + 280px + var(--space-32) + var(--space-64));
+  }
+}

@@ -4,7 +4,7 @@ import type { PostSummary, PostType } from './types'
 
 export type Feed = 'all' | 'following'
 export type Sort = 'latest' | 'popular'
-export type PostFilter = { feed: Feed; sort: Sort; type?: PostType }
+export type PostFilter = { feed: Feed; sort: Sort; type?: PostType; topic?: string }
 
 export function usePostList(filter: PostFilter, enabled = true) {
   return useInfiniteQuery({
