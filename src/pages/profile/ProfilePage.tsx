@@ -85,7 +85,7 @@ function ProfileHeader({ profile, mine }: { profile: Profile; mine: boolean }) {
       ) : (
         <div className={styles.actions}>
           <FollowButton nickname={profile.nickname} following={profile.following} wide />
-          <ReportUser profile={profile} />
+          <ReportUser key={profile.id} profile={profile} />
         </div>
       )}
     </header>
