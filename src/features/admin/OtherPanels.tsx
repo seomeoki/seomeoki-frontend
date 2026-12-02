@@ -157,7 +157,7 @@ function TaxonomyList({ kind }: { kind: TaxonomyKind }) {
     try {
       await updateTaxonomy(kind, item.id, patch)
       await refresh()
-      toast({ kind: 'success', message: patch.active === false ? `${item.name}을 꺼 뒀어요` : patch.active ? `${item.name}을 다시 켰어요` : '바꿨어요' })
+      toast({ kind: 'success', message: patch.active === false ? '선택한 분류를 꺼 뒀어요' : patch.active ? '선택한 분류를 다시 켰어요' : '바꿨어요' })
     } catch {
       toast({ kind: 'error', message: '바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요' })
     } finally {
@@ -185,7 +185,7 @@ function TaxonomyList({ kind }: { kind: TaxonomyKind }) {
           )}
       <ConfirmModal
         open={turningOff !== null}
-        title={`${turningOff?.name ?? ''}을 꺼 둘까요?`}
+        title={`분류를 꺼 둘까요? (${turningOff?.name ?? ''})`}
         body="새 글과 프로필에서 고를 수 없게 돼요. 이미 쓰인 글에는 그대로 남고 나중에 다시 켤 수 있어요"
         confirmLabel="꺼 두기"
         onConfirm={() => turningOff && change(turningOff, { active: false })}

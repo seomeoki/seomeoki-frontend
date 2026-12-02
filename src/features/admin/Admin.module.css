@@ -1,7 +1,7 @@
 .layout {
   display: grid;
-  grid-template-columns: 200px 1fr;
-  gap: var(--space-24);
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 0;
   align-items: start;
 }
 
@@ -10,7 +10,10 @@
   flex-direction: column;
   gap: var(--space-4);
   position: sticky;
-  top: 72px;
+  top: 64px;
+  min-height: calc(100dvh - 64px);
+  padding: var(--space-24) var(--space-16);
+  border-right: 1px solid var(--color-border-default);
 }
 
 .navTitle {
@@ -41,6 +44,7 @@
   flex-direction: column;
   gap: var(--space-16);
   min-width: 0;
+  padding: var(--space-32);
 }
 
 .lead,
