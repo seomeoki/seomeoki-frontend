@@ -26,6 +26,7 @@ function setup({ user = me() as object | null, extra = (() => undefined) as Hand
       const status = url.searchParams.get('status')
       return Response.json({ items: status === 'PENDING' ? [report(1, { reason: 'PRIVACY', urgent: true }), report(2, { targetType: 'WIKI', targetSlug: '토큰', targetTitle: '토큰' })] : [report(3, { status: 'RESOLVED', action: 'HIDE', actionReason: '광고' })], nextCursor: null })
     }
+    if (path === '/admin/posts/hidden' || path === '/admin/users/restricted') return Response.json({ items: [], nextCursor: null })
     if (/^\/admin\/(reports|posts|users|wiki)\//.test(path)) return new Response(null, { status: 204 })
   })
   return sent
@@ -122,17 +123,59 @@ describe('계정 제한과 분류 관리', () => {
     expect(await screen.findByText('운영자 계정은 제한할 수 없어요')).toBeInTheDocument()
   })
 
-  it('회원이 보낸 도구 추가 요청을 보여 준다', async () => {
-    setup({ extra: (path) => (path === '/admin/tools' ? Response.json([{ id: 1, slug: 'claude', name: 'Claude', sortOrder: 1, active: true }]) : path === '/admin/tool-requests' ? Response.json([{ id: 7, name: 'Gemma', requesterNickname: '하루코딩', createdAt: '2026-12-02T05:00:00Z' }]) : undefined) })
+  it('도구 추가 요청의 다음 쪽만 실패해도 앞선 목록을 남기고 다시 불러온다', async () => {
+    let failedOnce = false
+    const first = { id: 7, name: 'Gemma', requesterNickname: '하루코딩', createdAt: '2026-12-02T05:00:00Z' }
+    setup({ extra: (path, _init, url) => {
+      if (path === '/admin/tools') return Response.json([])
+      if (path !== '/admin/tool-requests') return
+      if (!url.searchParams.has('cursor')) return Response.json({ items: [first], nextCursor: 'older' })
+      if (!failedOnce) { failedOnce = true; return new Response(null, { status: 503 }) }
+      return Response.json({ items: [{ ...first, id: 6, name: '이전 요청' }], nextCursor: null })
+    } })
     renderRoutes(routes, '/admin?tab=taxonomy')
     await userEvent.click(await screen.findByRole('tab', { name: '도구' }))
-    expect(await screen.findByText('Gemma')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: '도구 추가 요청 더 보기' }))
+    expect(await screen.findByText('다음 도구 추가 요청을 불러오지 못했어요')).toBeInTheDocument()
+    expect(screen.getByText('Gemma')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(await screen.findByText('이전 요청')).toBeInTheDocument()
   })
 
-  it('도구 추가 요청 API가 아직 없으면 불러오지 못했다고 알린다', async () => {
+  it('도구 추가 요청을 불러오지 못하면 알린다', async () => {
     setup({ extra: (path) => (path === '/admin/tools' ? Response.json([]) : undefined) })
     renderRoutes(routes, '/admin?tab=taxonomy')
     await userEvent.click(await screen.findByRole('tab', { name: '도구' }))
     expect(await screen.findByText('도구 추가 요청을 불러오지 못했어요')).toBeInTheDocument()
+  })
+})
+
+describe('운영 조치의 현재 상태', () => {
+  it('신고 없이 숨긴 글을 되살리면 다시 조회한 목록에서 빠진다', async () => {
+    let hidden = true
+    const sent = setup({ extra: (path, init) => {
+      if (path === '/admin/posts/hidden') return Response.json({ items: hidden ? [{ id: 20, title: null, excerpt: '글 본문', hiddenReason: '운영 사유', hiddenAt: null, authorNickname: null }] : [], nextCursor: null })
+      if (path === '/admin/posts/20' && init.method === 'PATCH') { hidden = false; return new Response(null, { status: 204 }) }
+    } })
+    renderRoutes(routes, '/admin?tab=hidden')
+    expect(await screen.findByText('글 본문')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '되살리기' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '되살리기' }))
+    expect(await screen.findByText('숨긴 글이 없어요')).toBeInTheDocument()
+    expect(sent).toContainEqual({ path: '/admin/posts/20', method: 'PATCH', body: { status: 'PUBLISHED' } })
+  })
+
+  it('회원 검색 없이 제한된 계정의 사유를 확인하고 제한을 풀 수 있다', async () => {
+    let restricted = true
+    const sent = setup({ extra: (path, init) => {
+      if (path === '/admin/users/restricted') return Response.json({ items: restricted ? [{ id: 3, nickname: '기록회원', restrictedReason: '조치 사유', restrictedAt: null }] : [], nextCursor: null })
+      if (path === '/admin/users/3' && init.method === 'PATCH') { restricted = false; return new Response(null, { status: 204 }) }
+    } })
+    renderRoutes(routes, '/admin?tab=users')
+    expect(await screen.findByText('사유 조치 사유')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '제한 풀기' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '제한 풀기' }))
+    expect(await screen.findByText('제한된 계정이 없어요')).toBeInTheDocument()
+    expect(sent).toContainEqual({ path: '/admin/users/3', method: 'PATCH', body: { restricted: false } })
   })
 })
