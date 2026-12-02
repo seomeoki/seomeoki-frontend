@@ -25,7 +25,7 @@ export function PostList({ query, empty, excludeIds = [], noun }: Props) {
       filter={(post) => !excludeIds.includes(post.id)}
       renderItem={(post) => (
         <li key={post.id}>
-          <PostCard post={post} topicName={topics?.find((t) => t.id === post.topicId)?.name} />
+          <PostCard post={post} pinned={post.pinned === true} topicName={topics?.find((t) => t.id === post.topicId)?.name} />
         </li>
       )}
     />

@@ -8,7 +8,8 @@ export type Author = { id: number | null; nickname: string | null; profileImageU
 export type PostSummary = {
   id: number
   type: PostType
-  title: string
+  // 이야기, 팁, 결과물은 제목이 없을 수 있다
+  title: string | null
   excerpt: string
   topicId: number | null
   tools?: { id: number; slug: string | null; name: string | null; modelName: string | null }[]
@@ -21,7 +22,7 @@ export type PostSummary = {
   commentCount: number
   saveCount: number
   createdAt: string
-  // 운영자 고정 글. 백엔드 목록 응답에 아직 없다
+  // 운영자 고정 글. 서버가 전체 피드를 필터 없이 볼 때 첫 쪽 맨 위에 올린다
   pinned?: boolean
 }
 

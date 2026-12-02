@@ -23,6 +23,7 @@ export default function OnboardingPage() {
   const [nickname, setNickname] = useState('')
   const [nicknameError, setNicknameError] = useState<string>()
   const [agreeTerms, setAgreeTerms] = useState(false)
+  const [agreePrivacy, setAgreePrivacy] = useState(false)
   const [agreeLicense, setAgreeLicense] = useState(false)
   const [consentTried, setConsentTried] = useState(false)
   const [topicIds, setTopicIds] = useState<number[]>([])
@@ -52,7 +53,7 @@ export default function OnboardingPage() {
       document.getElementById('onboarding-nickname')?.focus()
       return
     }
-    if (agreeTerms && agreeLicense) setStep('topics')
+    if (agreeTerms && agreePrivacy && agreeLicense) setStep('topics')
   }
 
   async function browseWithoutSignup() {
@@ -74,6 +75,8 @@ export default function OnboardingPage() {
       if (error instanceof ApiError && (NICKNAME_ERRORS.has(error.code) || error.fieldErrors.some((f) => f.field === 'nickname'))) {
         setNicknameError(error.fieldErrors.find((f) => f.field === 'nickname')?.message ?? error.message)
         setStep('consent')
+        // 동의 화면이 다시 그려진 뒤 오류가 난 닉네임 칸으로 포커스를 옮긴다
+        requestAnimationFrame(() => document.getElementById('onboarding-nickname')?.focus())
       } else {
         setSaveError(error instanceof ApiError ? error.message : '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요')
       }
@@ -85,7 +88,7 @@ export default function OnboardingPage() {
   const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
   if (step === 'consent') {
-    const missing = consentTried && (!agreeTerms || !agreeLicense)
+    const missing = consentTried && (!agreeTerms || !agreePrivacy || !agreeLicense)
     return (
       <section className={styles.page}>
         <title>가입 | 써머키</title>
@@ -93,7 +96,7 @@ export default function OnboardingPage() {
           <span className="text-headline">가입</span>
         </header>
         <h1 className="text-title-2">처음 오셨네요</h1>
-        <p className={styles.description}>닉네임을 정하고 아래 두 가지에 동의하면 바로 시작할 수 있어요</p>
+        <p className={styles.description}>닉네임을 정하고 아래 세 가지에 동의하면 바로 시작할 수 있어요</p>
         <Input
           id="onboarding-nickname"
           label="닉네임"
@@ -106,11 +109,12 @@ export default function OnboardingPage() {
         />
         <div className={styles.consents}>
           <ConsentRow checked={agreeTerms} onChange={setAgreeTerms} label="이용 약관에 동의해요" description="글과 댓글을 올릴 때 지킬 규칙이 들어 있어요" to="/guide/terms" invalid={consentTried && !agreeTerms} />
-          <ConsentRow checked={agreeLicense} onChange={setAgreeLicense} label="위키 공개 라이선스에 동의해요" description="위키에 쓴 내용은 누구나 고쳐 쓸 수 있고, 탈퇴한 뒤에도 익명으로 남아요" to="/guide/rules" invalid={consentTried && !agreeLicense} />
+          <ConsentRow checked={agreePrivacy} onChange={setAgreePrivacy} label="개인정보 처리방침에 동의해요" description="소셜 계정에서 받는 정보와 보관 기간이 들어 있어요" to="/guide/privacy" invalid={consentTried && !agreePrivacy} />
+          <ConsentRow checked={agreeLicense} onChange={setAgreeLicense} label="위키 공개 라이선스에 동의해요" description="위키에 쓴 내용은 누구나 고쳐 쓸 수 있고, 탈퇴한 뒤에도 익명으로 남아요" to="/guide/license" invalid={consentTried && !agreeLicense} />
           {missing && (
             <p className={styles.error} role="alert">
               <TriangleAlert aria-hidden />
-              {!agreeTerms ? '이용 약관에 동의해야 가입할 수 있어요' : '위키 공개 라이선스에 동의해야 가입할 수 있어요'}
+              {!agreeTerms ? '이용 약관에 동의해야 가입할 수 있어요' : !agreePrivacy ? '개인정보 처리방침에 동의해야 가입할 수 있어요' : '위키 공개 라이선스에 동의해야 가입할 수 있어요'}
             </p>
           )}
         </div>
@@ -284,7 +288,7 @@ function PeopleStep({ headingRef, onStart }: { headingRef: React.RefObject<HTMLH
           {people.isPending && <p className={styles.description} role="status">불러오는 중이에요</p>}
           {people.data?.length === 0 && <p className={styles.description}>아직 추천할 사람이 없어요. 먼저 시작해 보세요</p>}
           <PersonList>
-            {people.data?.map((person) => <PersonRow key={person.id} person={person} />)}
+            {people.data?.map((person) => <PersonRow key={person.user.id ?? person.user.nickname} person={person} />)}
           </PersonList>
         </>
       )}

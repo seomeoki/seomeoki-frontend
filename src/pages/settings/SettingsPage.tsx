@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ImageIcon, LogOut, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, ImageIcon, TriangleAlert } from 'lucide-react'
 import { Link, useBeforeUnload, useBlocker, useNavigate } from 'react-router'
-import { LoginRequired, logout, meQueryKey, useMe } from '../../features/auth'
-import { useTools } from '../../features/topic/api'
+import { LoginRequired, LogoutButton, meQueryKey, useMe } from '../../features/auth'
+import { useTools, useTopics } from '../../features/topic/api'
 import { updateProfile, useProfile, type Profile } from '../../features/user'
 import { ApiError, IMAGE_TYPES, uploadImage } from '../../shared/api'
 import { Avatar, Button, Chip, ConfirmModal, Input, Textarea, iconButtonClass, useToast } from '../../shared/ui'
@@ -11,8 +11,9 @@ import styles from './SettingsPage.module.css'
 
 const NICKNAME = /^[가-힣A-Za-z0-9_]{2,20}$/
 const NICKNAME_RULE = '2자에서 20자의 한글, 영문, 숫자, 밑줄만 쓸 수 있어요'
-const BIO_MAX = 80
-const TOOLS_MAX = 5
+// API 명세의 소개 최대 길이
+const BIO_MAX = 300
+const TOOLS_MAX = 20
 
 export default function SettingsPage() {
   const { data: me, isPending } = useMe()
@@ -37,23 +38,25 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const navigate = useNavigate()
   const toast = useToast()
   const { data: tools } = useTools()
+  const { data: topics } = useTopics()
   const [nickname, setNickname] = useState(profile.nickname)
   const [bio, setBio] = useState(profile.bio ?? '')
   const [toolIds, setToolIds] = useState(profile.tools.map((t) => t.id))
+  const [topicIds, setTopicIds] = useState(profile.topics.map((t) => t.id))
   const [imageUrl, setImageUrl] = useState(profile.profileImageUrl)
-  const [errors, setErrors] = useState<{ nickname?: string; bio?: string; tools?: string }>({})
+  const [errors, setErrors] = useState<{ nickname?: string; bio?: string; tools?: string; topics?: string }>({})
   const [saveError, setSaveError] = useState<string>()
   const [photoError, setPhotoError] = useState<string>()
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   // 저장이나 로그아웃 뒤의 이동은 막지 않는다
   const leaving = useRef(false)
-  const [loggingOut, setLoggingOut] = useState<'confirm' | 'pending' | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const profilePath = `/users/${encodeURIComponent(profile.nickname)}`
 
   const sameTools = toolIds.length === profile.tools.length && profile.tools.every((t) => toolIds.includes(t.id))
-  const dirty = (nickname !== profile.nickname || bio !== (profile.bio ?? '') || imageUrl !== profile.profileImageUrl || !sameTools)
+  const sameTopics = topicIds.length === profile.topics.length && profile.topics.every((t) => topicIds.includes(t.id))
+  const dirty = (nickname !== profile.nickname || bio !== (profile.bio ?? '') || imageUrl !== profile.profileImageUrl || !sameTools || !sameTopics)
 
   // 저장하지 않은 입력이 있으면 화면 이동과 탭 닫기를 막는다
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
@@ -99,7 +102,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
     setSaving(true)
     setSaveError(undefined)
     try {
-      const updated = await updateProfile({ nickname, bio, profileImageUrl: imageUrl ?? '', toolIds })
+      const updated = await updateProfile({ nickname, bio, profileImageUrl: imageUrl ?? '', toolIds, topicIds })
       leaving.current = true
       queryClient.setQueryData(['profile', updated.nickname], updated)
       await queryClient.invalidateQueries({ queryKey: meQueryKey })
@@ -111,26 +114,12 @@ function ProfileForm({ profile }: { profile: Profile }) {
         document.getElementById('settings-nickname')?.focus()
       } else if (error instanceof ApiError && error.fieldErrors.length) {
         const byField = Object.fromEntries(error.fieldErrors.map((f) => [f.field, f.message]))
-        setErrors({ nickname: byField.nickname, bio: byField.bio, tools: byField.toolIds })
+        setErrors({ nickname: byField.nickname, bio: byField.bio, tools: byField.toolIds, topics: byField.topicIds })
       } else {
         setSaveError(error instanceof ApiError && error.status === 403 ? '지금은 프로필을 고칠 수 없는 상태예요' : '저장하지 못했어요. 입력한 내용은 그대로 있어요')
       }
     } finally {
       setSaving(false)
-    }
-  }
-
-  async function confirmLogout() {
-    setLoggingOut('pending')
-    try {
-      await logout()
-      leaving.current = true
-      queryClient.clear()
-      queryClient.setQueryData(meQueryKey, null)
-      navigate('/', { replace: true })
-    } catch {
-      setLoggingOut(null)
-      toast({ kind: 'error', message: '로그아웃하지 못했어요. 잠시 뒤 다시 시도해 주세요' })
     }
   }
 
@@ -184,25 +173,26 @@ function ProfileForm({ profile }: { profile: Profile }) {
         <p className={errors.tools ? styles.toolsError : styles.hint} aria-live="polite">{errors.tools ?? `프로필에 글자 태그로 보여요. 최대 ${TOOLS_MAX}개`}</p>
       </fieldset>
 
+      <fieldset className={styles.tools}>
+        <legend className={styles.legend}>관심 주제</legend>
+        <div className={styles.chips}>
+          {topics?.map((topic) => (
+            <Chip key={topic.id} selected={topicIds.includes(topic.id)} onClick={() => setTopicIds(topicIds.includes(topic.id) ? topicIds.filter((x) => x !== topic.id) : [...topicIds, topic.id])}>{topic.name}</Chip>
+          ))}
+        </div>
+        <p className={errors.topics ? styles.toolsError : styles.hint} aria-live="polite">{errors.topics ?? '고른 주제의 글과 사람이 먼저 보여요'}</p>
+      </fieldset>
+
       <section className={styles.account} aria-labelledby="account-title">
         <h2 id="account-title" className="text-headline">계정</h2>
-        <Button variant="secondary" icon={<LogOut aria-hidden />} onClick={() => setLoggingOut('confirm')}>로그아웃</Button>
+        <LogoutButton onLeave={() => (leaving.current = true)} />
       </section>
 
-      <ConfirmModal
-        open={loggingOut !== null}
-        title="로그아웃할까요?"
-        body="다시 로그인하면 쓰던 임시 저장 글과 저장한 글이 그대로 있어요"
-        confirmLabel="로그아웃"
-        loading={loggingOut === 'pending'}
-        onConfirm={confirmLogout}
-        onCancel={() => setLoggingOut(null)}
-      />
       <ConfirmModal
         open={blocker.state === 'blocked'}
         kind="destructive"
         title="수정한 내용을 버릴까요?"
-        body="저장하지 않고 나가면 바꾼 닉네임과 소개가 사라져요"
+        body="저장하지 않고 나가면 바꾼 내용이 사라져요"
         cancelLabel="계속 수정"
         confirmLabel="버리고 나가기"
         onConfirm={() => blocker.proceed?.()}

@@ -8,9 +8,9 @@ type Props = {
   meta?: string
 }
 
-// 글마다 누가 썼는지 먼저 보여 준다. 탈퇴한 작성자는 링크 없이 표시한다
+// 글마다 누가 썼는지 먼저 보여 준다. 탈퇴했거나 닉네임이 없는 작성자는 링크 없이 표시한다
 export function AuthorLine({ author, meta }: Props) {
-  const name = author.nickname ?? '탈퇴한 회원'
+  const name = author.nickname ?? (author.withdrawn ? '탈퇴한 회원' : '이름 없는 회원')
   return (
     <div className={styles.line}>
       <Avatar nickname={name} src={author.profileImageUrl} size={24} />

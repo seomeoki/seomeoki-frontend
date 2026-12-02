@@ -1,10 +1,10 @@
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { Bell, Check, Heart, MessageCircle, Plus, TriangleAlert, AtSign, Flag } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { LoginRequired, unreadCountQueryKey, useMe } from '../../features/auth'
 import { describe, groupLabel, markRead, notificationsKey, useNotifications, type Notification, type NotificationType } from '../../features/notification'
 import { FollowButton, useProfile } from '../../features/user'
-import type { CursorPage } from '../../shared/api'
+import { ApiError, api, type CursorPage } from '../../shared/api'
 import { timeAgo } from '../../shared/lib/time'
 import { Avatar, Button, InfiniteList, buttonClass, useToast } from '../../shared/ui'
 import styles from './NotificationsPage.module.css'
@@ -98,7 +98,25 @@ export default function NotificationsPage() {
 type RowProps = { notification: Notification; heading?: string; onOpen: () => void }
 
 function NotificationRow({ notification: n, heading, onOpen }: RowProps) {
-  const { text, to } = describe(n)
+  const { text, to, postId } = describe(n)
+  const navigate = useNavigate()
+  const toast = useToast()
+
+  // 대상 글이 삭제됐으면 옮기지 않고 알린다
+  async function go(event: React.MouseEvent<HTMLAnchorElement>) {
+    onOpen()
+    if (!postId || !to || event.metaKey || event.ctrlKey || event.shiftKey) return
+    event.preventDefault()
+    try {
+      await api(`/posts/${postId}`)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        toast({ kind: 'error', message: '삭제되었거나 볼 수 없는 글이에요' })
+        return
+      }
+    }
+    navigate(to)
+  }
   const Icon = typeIcon[n.type]
   const system = !n.actor
   return (
@@ -113,7 +131,7 @@ function NotificationRow({ notification: n, heading, onOpen }: RowProps) {
         )}
         <div className={styles.text}>
           {to ? (
-            <Link to={to} className={styles.link} onClick={onOpen}>
+            <Link to={to} className={styles.link} onClick={go}>
               {!n.read && <span className="visually-hidden">안 읽음, </span>}
               {text}
             </Link>

@@ -1,7 +1,6 @@
 import { UserRound } from 'lucide-react'
 import { useLoginPrompt, useMe } from '../../features/auth'
-import { POST_TYPES, PostCard, PostList, postTypeLabel, useListFilter, usePinnedPosts, usePostList, type Feed, type PostType } from '../../features/post'
-import { useTopics } from '../../features/topic/api'
+import { POST_TYPES, PostList, postTypeLabel, useListFilter, usePostList, type Feed, type PostType } from '../../features/post'
 import { Button, Chip } from '../../shared/ui'
 import { PersonList, PersonRow, useRecommendedPeople } from '../../features/user'
 import styles from './HomePage.module.css'
@@ -13,10 +12,6 @@ export default function HomePage() {
   // 방문자는 팔로잉 피드를 볼 수 없다
   const feed = me ? requestedFeed : 'all'
   const list = usePostList({ feed, sort, type }, !mePending)
-  const showPinned = feed === 'all' && !type
-  const pinned = usePinnedPosts(showPinned)
-  const pinnedPosts = showPinned ? (pinned.data ?? []) : []
-  const { data: topics } = useTopics()
 
   const chooseFeed = (next: Feed) => {
     if (next === 'following' && !me) {
@@ -53,19 +48,8 @@ export default function HomePage() {
         ))}
       </div>
 
-      {pinnedPosts.length > 0 && (
-        <ul className={styles.list} aria-label="운영자 고정 글">
-          {pinnedPosts.map((post) => (
-            <li key={post.id}>
-              <PostCard post={post} pinned topicName={topics?.find((t) => t.id === post.topicId)?.name} />
-            </li>
-          ))}
-        </ul>
-      )}
-
       <PostList
         query={list}
-        excludeIds={pinnedPosts.map((post) => post.id)}
         empty={
           feed === 'following' && !type ? (
             <NoFollowing />
@@ -110,7 +94,7 @@ function NoFollowing() {
         <section aria-labelledby="recommended-people">
           <h2 id="recommended-people" className="text-title-3">고른 주제에서 활발한 사람</h2>
           <PersonList>
-            {people.data.map((person) => <PersonRow key={person.id} person={person} />)}
+            {people.data.map((person) => <PersonRow key={person.user.id ?? person.user.nickname} person={person} />)}
           </PersonList>
         </section>
       )}

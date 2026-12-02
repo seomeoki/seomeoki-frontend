@@ -21,7 +21,7 @@ export function TriedRecordRow({ record, tools }: { record: TriedRecord; tools?:
           <Tag kind="error" icon={<TriangleAlert aria-hidden />}>안 됐어요</Tag>
         )}
       </div>
-      <Link to={`/posts/${record.post.id}`} className={styles.recipe}>{record.post.title}</Link>
+      <Link to={`/posts/${record.recipeId}#tried`} className={styles.recipe}>{record.recipeTitle ?? '삭제된 레시피'}</Link>
       {tool && (
         <p className={styles.tool}>
           사용한 도구 <Tag kind="neutral">{tool.name}</Tag>
