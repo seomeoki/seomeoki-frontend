@@ -1,5 +1,8 @@
 {
   "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "rewrites": [
     {
       "source": "/api/:path*",
@@ -8,6 +11,26 @@
     {
       "source": "/oauth2/:path*",
       "destination": "https://seomeoki.duckdns.org/oauth2/:path*"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "https://seomeoki.duckdns.org/robots.txt"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "https://seomeoki.duckdns.org/sitemap.xml"
+    },
+    {
+      "source": "/wiki/new",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:section(posts|wiki|users|topics)/:id",
+      "destination": "https://seomeoki.duckdns.org/:section/:id"
+    },
+    {
+      "source": "/assets/:file*",
+      "destination": "https://seomeoki.duckdns.org/assets/:file*"
     },
     {
       "source": "/(.*)",
