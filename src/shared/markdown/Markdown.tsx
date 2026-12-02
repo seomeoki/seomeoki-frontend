@@ -12,15 +12,23 @@ type Props = {
   anchorHeadings?: boolean
 }
 
+type Node = { type: string; tagName?: string; properties?: Record<string, unknown>; children?: Node[] }
+
+// 정리를 마친 뒤 1에서 3단계 제목에 순서대로 section-번호 id를 붙인다
+const numberHeadings = () => (tree: Node) => {
+  let n = 0
+  const walk = (node: Node) => {
+    if (node.type === 'element' && /^h[1-3]$/.test(node.tagName ?? '')) node.properties = { ...node.properties, id: `section-${n++}`, tabIndex: -1 }
+    node.children?.forEach(walk)
+  }
+  walk(tree)
+}
+
 const external = (href?: string) => Boolean(href && /^https?:\/\//.test(href))
 
 // 본문 Markdown. 위험한 태그와 속성은 rehype-sanitize가 지운다
 export function Markdown({ children, confirmLinks, anchorHeadings }: Props) {
   const [pending, setPending] = useState<string>()
-  let heading = 0
-  const anchor = (Tag: 'h1' | 'h2' | 'h3') => ({ children: text }: { children?: React.ReactNode }) => (
-    <Tag id={`section-${heading++}`} tabIndex={-1}>{text}</Tag>
-  )
 
   const components: Components = {
     a: ({ href, children: text }) => {
@@ -40,13 +48,12 @@ export function Markdown({ children, confirmLinks, anchorHeadings }: Props) {
         </a>
       )
     },
-    ...(anchorHeadings ? { h1: anchor('h1'), h2: anchor('h2'), h3: anchor('h3') } : {}),
     img: ({ src, alt }) => <img src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} loading="lazy" />,
   }
 
   return (
     <div className={styles.markdown}>
-      <ReactMarkdown rehypePlugins={[rehypeSanitize]} components={components}>{children}</ReactMarkdown>
+      <ReactMarkdown rehypePlugins={anchorHeadings ? [rehypeSanitize, numberHeadings] : [rehypeSanitize]} components={components}>{children}</ReactMarkdown>
       <ConfirmModal
         open={pending !== undefined}
         kind="link"

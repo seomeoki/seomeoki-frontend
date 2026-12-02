@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Check, ChevronRight, Clock, Flag, History, Link2, LoaderCircle, Lock, Pencil, TriangleAlert } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Clock, Flag, History, Link2, LoaderCircle, Lock, Pencil, TriangleAlert } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useLoginPrompt, useMe } from '../../features/auth'
 import { CommentSection } from '../../features/comment/CommentSection'
@@ -190,7 +190,7 @@ function Toc({ items }: { items: { id: string; text: string; depth: number }[] }
   const [open, setOpen] = useState(() => window.matchMedia?.('(min-width: 768px)').matches ?? false)
   return (
     <details className={styles.toc} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>목차</summary>
+      <summary>목차<ChevronDown aria-hidden size={18} /></summary>
       <ol>
         {items.map((item) => (
           <li key={item.id} style={{ paddingLeft: (item.depth - 1) * 12 }}>
@@ -219,7 +219,7 @@ function RelatedPosts({ title, exclude }: { title: string; exclude: Set<number> 
   const tools = useTools()
   const tool = tools.data?.find((t) => t.name.toLowerCase() === title.toLowerCase())
   const related = useQuery({
-    queryKey: ['wiki-related', title, tool?.slug ?? null],
+    queryKey: ['wiki-related', title, tool?.slug ?? null, [...exclude].sort()],
     enabled: tools.isSuccess || tools.isError,
     queryFn: async ({ signal }) => {
       const items = tool

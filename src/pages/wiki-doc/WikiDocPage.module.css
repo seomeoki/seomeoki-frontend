@@ -121,6 +121,8 @@
   min-height: var(--size-touch-min);
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  list-style: none;
   font: 600 14px/20px var(--font-sans);
   cursor: pointer;
 }
@@ -189,4 +191,12 @@
   height: 48px;
   border-radius: var(--radius-md);
   background: var(--color-bg-subtle);
+}
+
+.toc summary::-webkit-details-marker {
+  display: none;
+}
+
+.toc[open] summary svg {
+  transform: rotate(180deg);
 }
