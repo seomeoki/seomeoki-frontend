@@ -41,5 +41,5 @@ export default function WikiEditPage() {
       </section>
     )
   }
-  return <WikiForm key={doc.data.slug} doc={doc.data} initial={{ title: doc.data.title, kind: doc.data.kind, body: doc.data.body, summary: '' }} />
+  return <WikiForm key={`${me.id}:${doc.data.slug}`} me={me} doc={doc.data} initial={{ title: doc.data.title, kind: doc.data.kind, body: doc.data.body, summary: '' }} />
 }
