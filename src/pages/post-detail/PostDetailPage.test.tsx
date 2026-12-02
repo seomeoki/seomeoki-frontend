@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
@@ -20,7 +20,7 @@ const post = (extra: object = {}) => ({
   pinned: false, createdAt: '2026-11-28T00:00:00Z', updatedAt: '2026-11-28T00:00:00Z', viewer: null, ...extra,
 })
 
-const routes = [{ element: <AppLayout />, children: [{ path: '/posts/:id', element: <PostDetailPage /> }, { path: '/', element: <p>홈 화면</p> }] }]
+const routes = [{ element: <AppLayout />, children: [{ path: '/posts/:id', element: <PostDetailPage /> }, { path: '/wiki/:slug', element: <h1>문서 본문</h1> }, { path: '/', element: <p>홈 화면</p> }] }]
 
 function setup({ viewer = null as object | null, detail = post() as object, status = 200, like = 204, wiki = () => Response.json([]) } = {}) {
   const calls: string[] = []
@@ -98,6 +98,17 @@ describe('레시피 상세', () => {
 })
 
 describe('글 상세', () => {
+  it('위키 문서에서 뒤로 돌아오면 선택했던 문서 링크로 포커스를 돌린다', async () => {
+    setup({ wiki: () => Response.json([{ id: 11, slug: '문서', title: '연결된 문서', kind: 'TERM', revisionNo: 1, updatedAt: '2026-12-01T00:00:00Z' }]) })
+    const { router } = renderRoutes(routes, '/posts/7')
+    const link = await screen.findByRole('link', { name: '연결된 문서' })
+    link.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: '문서 본문' })).toBeInTheDocument()
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(screen.getByRole('link', { name: '연결된 문서' })).toHaveFocus())
+  })
+
   it('근거 글의 위키 조회가 실패해도 본문을 읽고 같은 화면에서 다시 불러온다', async () => {
     const wiki = vi.fn()
       .mockReturnValueOnce(Response.json({ code: 'TEMPORARY', message: '일시 오류' }, { status: 503 }))

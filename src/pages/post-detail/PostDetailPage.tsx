@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronRight, CircleCheck, Clock, EyeOff, LoaderCircle, Lock, RefreshCw, TriangleAlert } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useNavigationType, useParams } from 'react-router'
 import { useLoginPrompt, useMe } from '../../features/auth'
 import { CommentSection } from '../../features/comment/CommentSection'
 import { deletePost, devStageLabel, difficultyLabel, postKey, postTypeLabel, usePost, type PostDetail } from '../../features/post'
@@ -197,9 +197,26 @@ function PostView({ post }: { post: PostDetail }) {
 
 function RelatedWiki({ postId, recipe }: { postId: number; recipe: boolean }) {
   const documents = usePostWiki(postId)
+  const navigation = useNavigationType()
+  const prefix = `post-wiki-${postId}-`
+
+  useEffect(() => {
+    const id = window.history.state?.postWikiFocus
+    if (navigation !== 'POP' || documents.isFetching || typeof id !== 'string' || !id.startsWith(prefix)) return
+    window.history.replaceState({ ...window.history.state, postWikiFocus: null }, '')
+    if (document.activeElement !== document.body) return
+    const target = document.getElementById(id) ?? document.getElementById('post-wiki')
+    target?.focus()
+  }, [navigation, documents.isFetching, prefix])
+
+  function rememberLink(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    window.history.replaceState({ ...window.history.state, postWikiFocus: event.currentTarget.id }, '')
+  }
+
   return (
     <section aria-labelledby="post-wiki" className={styles.relatedWiki}>
-      <h2 id="post-wiki" className="text-headline">관련 위키 문서</h2>
+      <h2 id="post-wiki" className="text-headline" tabIndex={-1}>관련 위키 문서</h2>
       {documents.isPending ? <p role="status">관련 위키 문서를 불러오는 중이에요</p>
         : documents.isError ? (
           <>
@@ -210,14 +227,14 @@ function RelatedWiki({ postId, recipe }: { postId: number; recipe: boolean }) {
           <ul>
             {documents.data.map((doc) => (
               <li key={doc.id}>
-                <Link to={wikiPath(doc.slug)}>{doc.title}<ChevronRight aria-hidden /></Link>
+                <Link id={prefix + doc.id} to={wikiPath(doc.slug)} onClick={rememberLink}>{doc.title}<ChevronRight aria-hidden /></Link>
               </li>
             ))}
           </ul>
         ) : (
           <>
             <p>{recipe ? '아직 이 레시피와 이어진 위키 문서가 없어요. 레시피에 쓰인 도구나 방법을 위키에 정리해 주면 여기에 보여요.' : '아직 이 글과 이어진 위키 문서가 없어요.'}</p>
-            <Link className={styles.wikiHome} to="/wiki">위키에서 찾아보기</Link>
+            <Link id={prefix + 'home'} className={styles.wikiHome} to="/wiki" onClick={rememberLink}>위키에서 찾아보기</Link>
           </>
         )}
     </section>
