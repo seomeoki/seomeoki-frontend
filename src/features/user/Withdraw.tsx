@@ -30,6 +30,7 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
     if (!handling) return setError('내가 쓴 글을 어떻게 할지 골라 주세요')
     if (!agreed) return setError('위키 기여가 익명으로 남는다는 것을 확인해 주세요')
     setError(undefined)
+    setFailed(false)
     setConfirming(true)
   }
 
@@ -82,7 +83,7 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
           <div>
             <p className="text-body-2-strong">탈퇴 결과를 확인하지 못했어요</p>
             <p>선택한 내용은 그대로 있어요. 연결을 확인한 뒤 다시 시도해 주세요.</p>
-            <Button variant="ghost" onClick={() => { setFailed(false); setConfirming(true) }}>다시 시도</Button>
+            <Button variant="ghost" onClick={next}>다시 시도</Button>
           </div>
         </div>
       )}
