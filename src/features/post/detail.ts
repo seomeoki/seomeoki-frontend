@@ -37,6 +37,7 @@ export type PostDetail = {
   type: PostType
   title: string | null
   body: string
+  questionAttemptsOffset?: number | null
   topicId: number | null
   tools: PostTool[]
   author: Author

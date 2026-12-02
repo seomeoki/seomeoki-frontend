@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, TriangleAlert } from 'lucide-react'
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
 import { ApiError, type FieldError as ServerFieldError } from '../../../shared/api'
-import { Markdown } from '../../../shared/markdown/Markdown'
+import { PostBody } from '../PostBody'
 import { copyText } from '../../../shared/lib/clipboard'
 import { Button, ConfirmModal, Input, SecretConfirm, Select, Tag, Textarea, iconButtonClass, useToast } from '../../../shared/ui'
 import { useMe } from '../../auth'
@@ -371,7 +371,7 @@ function Preview({ form, devTopic }: { form: Form; devTopic: boolean }) {
         <RecipeView postId={0} recipe={recipe} imageUrls={form.imageUrls} loggedIn preview />
       ) : (
         <>
-          {body && <Markdown>{body}</Markdown>}
+          <PostBody body={form.body} attempts={form.type === 'QUESTION' ? form.attempts : undefined} />
           {form.imageUrls.map((url, i) => <img key={url} className={styles.previewImage} src={url} alt={`첨부 이미지 ${i + 1}`} />)}
         </>
       )}

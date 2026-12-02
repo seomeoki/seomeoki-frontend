@@ -1,5 +1,6 @@
 import { api } from '../../../shared/api'
 import type { DevStage, PostDetail } from '../detail'
+import { joinQuestion, questionParts } from '../question'
 import type { Difficulty, PostType } from '../types'
 
 export type ToolRow = { toolId: number | null; modelName: string }
@@ -39,28 +40,8 @@ export function emptyForm(type: PostType): PostForm {
   return { type, title: '', body: '', topicId: null, tools: type === 'RECIPE' || type === 'QUESTION' ? [{ toolId: null, modelName: '' }] : [], tags: [], imageUrls: [], usedRecipeId: null, recipe: emptyRecipe() }
 }
 
-const attemptsHeading = '\n\n## 해 본 것\n\n'
-
 export function postBody(form: PostForm) {
-  const attempts = form.attempts?.trim()
-  return form.type === 'QUESTION' && attempts ? form.body.trimEnd() + attemptsHeading + attempts : form.body
-}
-
-function questionParts(body: string) {
-  if (!body.includes(attemptsHeading)) return { body }
-  let fence = ''
-  const lines = body.split('\n')
-  for (const [index, line] of lines.entries()) {
-    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
-    if (match) {
-      if (!fence) fence = match[1]
-      else if (match[1].startsWith(fence) && !match[2].trim()) fence = ''
-    }
-    if (fence || line !== '## 해 본 것' || lines[index - 1] !== '' || lines[index + 1] !== '') continue
-    const attempts = lines.slice(index + 2).join('\n')
-    if (attempts.trim()) return { body: lines.slice(0, index - 1).join('\n'), attempts }
-  }
-  return { body }
+  return form.type === 'QUESTION' ? joinQuestion(form.body, form.attempts).body : form.body
 }
 
 // 수정 화면은 상세 응답으로 양식을 채운다
@@ -69,7 +50,7 @@ export function fromPost(post: PostDetail): PostForm {
   return {
     type: post.type,
     title: post.title ?? '',
-    ...(post.type === 'QUESTION' ? questionParts(post.body) : { body: post.body }),
+    ...(post.type === 'QUESTION' ? questionParts(post.body, post.questionAttemptsOffset) : { body: post.body }),
     topicId: post.topicId,
     tools: post.tools.map((t) => ({ toolId: t.id, modelName: t.modelName ?? '' })),
     tags: post.tags,
@@ -90,10 +71,12 @@ const opt = (value: string) => value.trim() || undefined
 export function toRequest(form: PostForm, editing: boolean, devTopic: boolean, confirm?: boolean) {
   const recipe = form.type === 'RECIPE'
   const r = form.recipe
+  const question = form.type === 'QUESTION' ? joinQuestion(form.body, form.attempts) : undefined
   return {
     type: editing ? undefined : form.type,
     title: opt(form.title),
-    body: opt(postBody(form)) ?? (recipe || editing ? undefined : ''),
+    body: opt(question?.body ?? form.body) ?? (recipe || editing ? undefined : ''),
+    questionAttemptsOffset: question?.questionAttemptsOffset,
     topicId: form.topicId ?? undefined,
     tools: form.tools.filter((t) => t.toolId !== null).map((t) => ({ toolId: t.toolId, modelName: opt(t.modelName) })),
     tags: form.tags,
@@ -139,6 +122,7 @@ export const FIELD_ORDER = ['title', 'summary', 'images', 'body', 'attempts', 't
 
 // 서버 오류의 입력 이름을 양식 칸으로 바꾼다
 export function serverField(field: string) {
+  if (field === 'questionAttemptsOffset') return 'attempts'
   if (field.startsWith('recipe.steps')) return 'steps'
   if (field.startsWith('recipe.')) return field.slice(7)
   if (field === 'topicId') return 'topic'
