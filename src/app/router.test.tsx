@@ -23,7 +23,7 @@ describe('라우터', () => {
   it.each([
     ['/topics', '주제'],
     ['/posts/12/edit', '써머키'],
-    ['/wiki/claude/history', '수정 이력'],
+    ['/wiki', '위키'],
     ['/guide/privacy', '개인정보 처리방침'],
   ])('%s 주소의 화면을 지연 로딩한다', async (path, title) => {
     renderAt(path)
