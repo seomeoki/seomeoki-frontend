@@ -12,3 +12,10 @@ export function timeAgo(iso: string, now = Date.now()) {
   if (days < 365) return `${Math.floor(days / 30)}달 전`
   return `${Math.floor(days / 365)}년 전`
 }
+
+// 확인 날짜 같은 날짜 표시. 올해가 아니면 연도를 붙인다
+export function monthDay(iso: string, now = new Date()) {
+  const date = new Date(iso)
+  const day = `${date.getMonth() + 1}월 ${date.getDate()}일`
+  return date.getFullYear() === now.getFullYear() ? day : `${date.getFullYear()}년 ${day}`
+}

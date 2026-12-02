@@ -1,0 +1,126 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border-default);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.action,
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-width: var(--size-touch-min);
+  min-height: var(--size-touch-min);
+  padding: 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: 500 13px/16px var(--font-sans);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.action:hover,
+.icon:hover {
+  background: var(--color-bg-muted);
+}
+
+.action:focus-visible,
+.icon:focus-visible,
+.item:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.action svg,
+.icon svg {
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+}
+
+.liked {
+  color: var(--color-icon-error);
+  fill: currentColor;
+}
+
+.saved {
+  color: var(--color-icon-brand);
+  fill: currentColor;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.menuWrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + var(--space-4));
+  right: 0;
+  min-width: 200px;
+  margin: 0;
+  padding: var(--space-4);
+  list-style: none;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-canvas);
+  box-shadow: var(--shadow-elevation-2);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: var(--size-touch-min);
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: 400 15px/24px var(--font-sans);
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--color-bg-muted);
+}
+
+.item svg {
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+}
+
+.danger {
+  color: var(--color-text-error);
+}
+
+.sharePreview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+}
+
+.shareUrl {
+  font: 400 13px/20px var(--font-sans);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.shareActions {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-8);
+}
