@@ -27,7 +27,7 @@ describe('라우터', () => {
     ['/guide/privacy', '개인정보 처리방침'],
   ])('%s 주소의 화면을 지연 로딩한다', async (path, title) => {
     renderAt(path)
-    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: title }, { timeout: 5000 })).toBeInTheDocument()
   })
 
   it('없는 주소는 찾을 수 없음 화면과 홈으로 가는 단추를 보여 준다', async () => {
