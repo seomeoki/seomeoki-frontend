@@ -1,11 +1,23 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
+import LoginPage from '../../pages/login/LoginPage'
 import { mockApi, renderRoutes, unauthorized } from '../../test/render'
 import { fetchMe, peekReturnTo, startLogin, takeReturnTo, useLoginPrompt } from '.'
 
 const member = { id: 1, nickname: '디자인하는하루', bio: null, profileImageUrl: null, role: 'MEMBER', status: 'ACTIVE', onboarded: true }
+const providers = [
+  { name: '카카오 로그인', provider: 'kakao' },
+  { name: '네이버 로그인', provider: 'naver' },
+  { name: 'Google로 로그인', provider: 'google' },
+]
+
+function expectLoginButtons(container: HTMLElement) {
+  const buttons = within(container).getAllByRole('button', { name: /로그인/ })
+  expect(buttons).toHaveLength(providers.length)
+  providers.forEach(({ name }, index) => expect(buttons[index]).toHaveAccessibleName(name))
+}
 
 function Page() {
   const requestLogin = useLoginPrompt()
@@ -19,7 +31,7 @@ const routes = [
       { path: '/', element: <h1>홈</h1> },
       { path: '/posts/:id', element: <Page /> },
       { path: '/onboarding', element: <h1>온보딩</h1> },
-      { path: '/login', element: <h1>로그인 화면</h1> },
+      { path: '/login', element: <LoginPage /> },
     ],
   },
 ]
@@ -61,7 +73,8 @@ describe('공통 레이아웃의 로그인 처리', () => {
     const like = await screen.findByRole('button', { name: '좋아요' })
     await userEvent.click(like)
     const dialog = await screen.findByRole('dialog', { name: '좋아요를 누르려면 로그인해 주세요' })
-    expect(dialog).toHaveTextContent('구글로 계속하기')
+    expectLoginButtons(dialog)
+    expect(within(dialog).getByRole('button', { name: '카카오 로그인' })).toHaveFocus()
     await userEvent.click(screen.getByRole('button', { name: '닫기' }))
     expect(like).toHaveFocus()
   })
@@ -74,15 +87,52 @@ describe('공통 레이아웃의 로그인 처리', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/onboarding'))
   })
 
-  it('로그인 안내 창에서 네이버를 선택하면 보던 위치를 기억하고 인증을 시작한다', async () => {
+  it.each(providers)('로그인 안내 창에서 $name 선택 시 보던 위치를 기억하고 인증을 시작한다', async ({ name, provider }) => {
     mockApi(() => unauthorized())
-    renderRoutes(routes, '/posts/3?tab=tried')
+    const returnTo = '/posts/3?tab=tried#reply'
+    renderRoutes(routes, returnTo)
     await userEvent.click(await screen.findByRole('button', { name: '좋아요' }))
-    const naver = await screen.findByRole('button', { name: '네이버로 계속하기' })
+    const button = await screen.findByRole('button', { name })
     vi.stubGlobal('location', { assign: vi.fn() })
+    await userEvent.click(button)
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith(`/oauth2/authorization/${provider}`)
+    expect(peekReturnTo()).toBe(returnTo)
+  })
+
+  it('로그인 화면에서 인증을 중복 시작하지 않고 브라우저로 돌아오면 다시 선택할 수 있다', async () => {
+    mockApi(() => unauthorized())
+    renderRoutes(routes, '/login')
+    const main = await screen.findByRole('main')
+    expectLoginButtons(main)
+    const kakao = within(main).getByRole('button', { name: '카카오 로그인' })
+    const naver = within(main).getByRole('button', { name: '네이버 로그인' })
+    vi.stubGlobal('location', { assign: vi.fn() })
+    await userEvent.dblClick(kakao)
+    expect(within(main).getByRole('button', { busy: true })).toBe(kakao)
+    expect(kakao).toHaveTextContent('로그인하는 중')
     await userEvent.click(naver)
-    expect(window.location.assign).toHaveBeenCalledWith('/oauth2/authorization/naver')
-    expect(peekReturnTo()).toBe('/posts/3?tab=tried')
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/oauth2/authorization/kakao')
+
+    fireEvent(window, new window.PageTransitionEvent('pageshow', { persisted: true }))
+    expect(within(main).queryByRole('button', { busy: true })).toBeNull()
+    expectLoginButtons(main)
+    await userEvent.click(naver)
+    expect(window.location.assign).toHaveBeenNthCalledWith(2, '/oauth2/authorization/naver')
+  })
+
+  it('인증 화면을 열지 못하면 오류를 알리고 같은 제공자로 다시 시도할 수 있다', async () => {
+    mockApi(() => unauthorized())
+    renderRoutes(routes, '/login')
+    const kakao = await screen.findByRole('button', { name: '카카오 로그인' })
+    const assign = vi.fn().mockImplementationOnce(() => { throw new Error('이동 실패') })
+    vi.stubGlobal('location', { assign })
+    await userEvent.click(kakao)
+    expect(await screen.findByRole('alert')).toHaveTextContent('다시 시도')
+    expect(kakao).toBeEnabled()
+    await userEvent.click(kakao)
+    expect(assign).toHaveBeenNthCalledWith(2, '/oauth2/authorization/kakao')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(kakao).toHaveAttribute('aria-busy', 'true')
   })
 
   it('로그인한 회원은 맡겨 둔 위치로 돌아가고 알림 수를 메뉴에 보여 준다', async () => {
@@ -97,9 +147,17 @@ describe('공통 레이아웃의 로그인 처리', () => {
     expect((await screen.findAllByText('3개 안 읽음', { exact: false })).length).toBeGreaterThan(0)
   })
 
-  it('소셜 로그인 실패로 돌아오면 로그인 화면으로 보낸다', async () => {
+  it('소셜 로그인 실패 후 로그인 화면에서 저장한 위치를 유지하며 다시 시도한다', async () => {
     mockApi(() => unauthorized())
+    const returnTo = '/posts/3?tab=tried#reply'
+    sessionStorage.setItem('seomeoki.loginReturnTo', returnTo)
     const { router } = renderRoutes(routes, '/?loginError=true')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('로그인을 끝내지 못했어요')
+    expect(router.state.location.pathname).toBe('/login')
+    const google = screen.getByRole('button', { name: 'Google로 로그인' })
+    vi.stubGlobal('location', { assign: vi.fn() })
+    await userEvent.click(google)
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/oauth2/authorization/google')
+    expect(peekReturnTo()).toBe(returnTo)
   })
 })
