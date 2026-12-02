@@ -1,0 +1,143 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AppLayout } from '../../app/layout/AppLayout'
+import { mockApi, renderRoutes, unauthorized } from '../../test/render'
+import PostDetailPage from './PostDetailPage'
+
+const me = { id: 1, nickname: '나', bio: null, profileImageUrl: null, role: 'MEMBER', status: 'ACTIVE', onboarded: true }
+const author = { id: 2, nickname: '퀴즈만드는민서', profileImageUrl: null, withdrawn: false }
+
+const recipe = {
+  summary: '단원 이름만 바꿔 넣으면 돼요', difficulty: 'BEGINNER', devStage: null, prerequisites: '교과서 목차', prompt: '{{과목}}의 {{단원}} 문제를 만들어 줘',
+  steps: ['{{과목}} 틀린 문제만 다시'], resultText: '3번 비교급', resultLink: null, troubleshooting: '보기가 5개면 다시 말해요',
+  verifiedAt: '2026-11-28T00:00:00Z', staleStatus: 'NORMAL', hasRiskyCommand: false, tried: { successCount: 23, failCount: 4, lastSuccessAt: '2026-11-30T00:00:00Z' },
+}
+
+const post = (extra: object = {}) => ({
+  id: 7, type: 'RECIPE', title: '영어 단어 시험 문제 만들기', body: '', topicId: 1, tools: [{ id: 3, slug: 'chatgpt', name: 'ChatGPT', modelName: null }],
+  author, tags: ['영어'], imageUrls: [], usedRecipe: null, recipe, acceptedCommentId: null, likeCount: 12, commentCount: 0, saveCount: 1,
+  pinned: false, createdAt: '2026-11-28T00:00:00Z', updatedAt: '2026-11-28T00:00:00Z', viewer: null, ...extra,
+})
+
+const routes = [{ element: <AppLayout />, children: [{ path: '/posts/:id', element: <PostDetailPage /> }, { path: '/', element: <p>홈 화면</p> }] }]
+
+function setup({ viewer = null as object | null, detail = post() as object, status = 200, like = 204 } = {}) {
+  const calls: string[] = []
+  mockApi((url, init) => {
+    const path = url.pathname.replace('/api/v1', '')
+    if (init.method && init.method !== 'GET') calls.push(`${init.method} ${path}`)
+    if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
+    if (path === '/notifications/unread-count') return Response.json({ count: 0 })
+    if (path === '/topics') return Response.json([{ id: 1, slug: 'study', name: '공부' }])
+    if (path.startsWith('/users/')) return Response.json({ following: false })
+    if (path === '/posts/7' && (!init.method || init.method === 'GET')) {
+      return status === 200 ? Response.json(detail) : Response.json({ code: 'X', message: '실패' }, { status })
+    }
+    if (path === '/posts/7' && init.method === 'DELETE') return new Response(null, { status: 204 })
+    if (path === '/posts/7/like') return like === 204 ? new Response(null, { status: 204 }) : Response.json({ code: 'X', message: '실패' }, { status: like })
+    if (path === '/posts/7/copy') return new Response(null, { status: 204 })
+  })
+  return calls
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('레시피 상세', () => {
+  it('빈칸을 채운 값으로 복사하고 비운 빈칸 수를 알린다', async () => {
+    const calls = setup()
+    const user = userEvent.setup()
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    renderRoutes(routes, '/posts/7')
+
+    expect(await screen.findByRole('heading', { name: '영어 단어 시험 문제 만들기' })).toBeInTheDocument()
+    expect(screen.getByText('됐어요 23')).toBeInTheDocument()
+    expect(screen.getByText('빈칸 2개를 채워 주세요')).toBeInTheDocument()
+
+    await user.type(screen.getAllByPlaceholderText('여기에 적어 주세요')[0], '영어')
+    await user.click(screen.getByRole('button', { name: '프롬프트 복사' }))
+    expect(write).toHaveBeenCalledWith('영어의 {{단원}} 문제를 만들어 줘')
+    expect(await screen.findByText('빈칸 1개를 비운 채로 복사했어요')).toBeInTheDocument()
+    await waitFor(() => expect(calls).toContain('POST /posts/7/copy'))
+
+    await user.click(screen.getByRole('button', { name: '1단계 프롬프트 복사' }))
+    expect(write).toHaveBeenLastCalledWith('영어 틀린 문제만 다시')
+  })
+
+  it('실행 전 확인을 읽기 전에는 복사 단추가 잠긴다', async () => {
+    setup({ detail: post({ recipe: { ...recipe, hasRiskyCommand: true } }) })
+    const user = userEvent.setup()
+    renderRoutes(routes, '/posts/7')
+
+    const copy = await screen.findByRole('button', { name: '프롬프트 복사' })
+    expect(copy).toBeDisabled()
+    await user.click(screen.getByRole('checkbox', { name: '명령과 주의 사항을 읽어 봤어요' }))
+    expect(copy).toBeEnabled()
+  })
+
+  it('방문자가 좋아요를 누르면 로그인 안내 창을 띄운다', async () => {
+    const calls = setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/posts/7')
+
+    await user.click(await screen.findByRole('button', { name: '좋아요 12' }))
+    expect(await screen.findByRole('heading', { name: '좋아요를 누르려면 로그인해 주세요' })).toBeInTheDocument()
+    expect(calls).toEqual([])
+  })
+
+  it('좋아요가 실패하면 수를 되돌리고 알린다', async () => {
+    setup({ viewer: me, detail: post({ viewer: { liked: false, saved: false } }), like: 500 })
+    const user = userEvent.setup()
+    renderRoutes(routes, '/posts/7')
+
+    await user.click(await screen.findByRole('button', { name: '좋아요 12' }))
+    expect(await screen.findByText('좋아요를 반영하지 못했어요. 잠시 뒤 다시 시도해 주세요')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '좋아요 12' })).toHaveAttribute('aria-pressed', 'false')
+  })
+})
+
+describe('글 상세', () => {
+  it('작성자는 더 보기에서 글을 삭제하고 홈으로 간다', async () => {
+    const calls = setup({ viewer: { ...me, id: 2 }, detail: post({ type: 'STORY', recipe: null, body: '본문이에요' }) })
+    const user = userEvent.setup()
+    renderRoutes(routes, '/posts/7')
+
+    await user.click(await screen.findByRole('button', { name: '더 보기' }))
+    expect(screen.queryByRole('menuitem', { name: '신고하기' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: '삭제하기' }))
+    expect(screen.getByRole('heading', { name: '글을 삭제할까요?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '삭제하기' }))
+    expect(await screen.findByText('홈 화면')).toBeInTheDocument()
+    expect(calls).toContain('DELETE /posts/7')
+  })
+
+  it('결과물은 원본 레시피가 삭제됐음을 알린다', async () => {
+    setup({ detail: post({ type: 'RESULT', recipe: null, body: '결과예요', usedRecipe: { id: 3, title: null, deleted: true } }) })
+    renderRoutes(routes, '/posts/7')
+    expect(await screen.findByText('사용한 레시피의 원본이 삭제됐어요')).toBeInTheDocument()
+  })
+
+  it('채택된 질문은 위키에 정리하기 안내를 보여 준다', async () => {
+    setup({ detail: post({ type: 'QUESTION', recipe: null, body: '질문이에요', acceptedCommentId: 5 }) })
+    renderRoutes(routes, '/posts/7')
+    expect(await screen.findByText('해결됨')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '위키에 정리하기' })).toHaveAttribute('href', '/wiki/new')
+  })
+
+  it.each([
+    [410, '삭제된 글이에요'],
+    [403, '운영 정책에 따라 숨겨진 글이에요'],
+    [404, '찾을 수 없는 페이지예요'],
+  ])('%i 응답이면 알맞은 안내를 보여 준다', async (status, text) => {
+    setup({ status })
+    renderRoutes(routes, '/posts/7')
+    expect(await screen.findByRole('heading', { name: text })).toBeInTheDocument()
+  })
+
+  it('불러오지 못하면 다시 시도할 수 있다', async () => {
+    setup({ status: 500 })
+    renderRoutes(routes, '/posts/7')
+    expect(await screen.findByText('글을 불러오지 못했어요')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
+  })
+})
