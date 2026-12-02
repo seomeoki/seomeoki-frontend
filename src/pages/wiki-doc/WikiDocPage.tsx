@@ -18,6 +18,8 @@ import { api, ApiError, type CursorPage } from '../../shared/api'
 import { Markdown } from '../../shared/markdown/Markdown'
 import { Button, Modal, Tag, buttonClass, useToast } from '../../shared/ui'
 import NotFoundPage from '../not-found/NotFoundPage'
+import { ErrorScreen } from '../error/ErrorScreen'
+import { errorKind } from '../error/errorKind'
 
 export default function WikiDocPage() {
   const { slug = '' } = useParams()
@@ -33,14 +35,7 @@ export default function WikiDocPage() {
   }
   if (doc.isError) {
     if (doc.error instanceof ApiError && doc.error.status === 404) return <NotFoundPage />
-    return (
-      <div className={styles.state} role="alert">
-        <TriangleAlert aria-hidden />
-        <p className="text-headline">문서를 불러오지 못했어요</p>
-        <p className={styles.muted}>{doc.error.message}</p>
-        <Button variant="secondary" onClick={() => doc.refetch()}>다시 시도</Button>
-      </div>
-    )
+    return <ErrorScreen kind={errorKind(doc.error)} title={errorKind(doc.error) === 'server' ? '문서를 불러오지 못했어요' : undefined} onRetry={() => doc.refetch()} />
   }
   return <DocView doc={doc.data} />
 }

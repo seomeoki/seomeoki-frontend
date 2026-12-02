@@ -1,12 +1,14 @@
-import { LoaderCircle, Lock, TriangleAlert } from 'lucide-react'
+import { LoaderCircle, Lock } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { LoginRequired, useMe } from '../../features/auth'
 import { useWikiDoc, wikiPath } from '../../features/wiki/api'
 import { WikiForm } from '../../features/wiki/WikiForm'
 import styles from '../../features/wiki/Wiki.module.css'
 import { ApiError } from '../../shared/api'
-import { Button, buttonClass } from '../../shared/ui'
+import { buttonClass } from '../../shared/ui'
 import NotFoundPage from '../not-found/NotFoundPage'
+import { ErrorScreen } from '../error/ErrorScreen'
+import { errorKind } from '../error/errorKind'
 
 export default function WikiEditPage() {
   const { slug = '' } = useParams()
@@ -17,13 +19,7 @@ export default function WikiEditPage() {
   if (!me?.nickname) return <LoginRequired title="로그인한 뒤에 위키를 고칠 수 있어요" description="회원이면 누구나 위키를 고칠 수 있어요" />
   if (doc.isError) {
     if (doc.error instanceof ApiError && doc.error.status === 404) return <NotFoundPage />
-    return (
-      <div className={styles.state} role="alert">
-        <TriangleAlert aria-hidden />
-        <p className="text-headline">문서를 불러오지 못했어요</p>
-        <Button variant="secondary" onClick={() => doc.refetch()}>다시 시도</Button>
-      </div>
-    )
+    return <ErrorScreen kind={errorKind(doc.error)} onRetry={() => doc.refetch()} />
   }
   const blocked = me.status === 'RESTRICTED'
     ? { title: '지금은 고칠 수 없어요', text: '계정이 제한되어 지금은 읽기만 할 수 있어요. 제한 사유는 알림에서 볼 수 있어요.' }

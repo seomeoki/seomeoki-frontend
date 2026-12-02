@@ -1,6 +1,9 @@
-import { Pencil, UserRound } from 'lucide-react'
+import { useState } from 'react'
+import { Flag, Pencil, UserRound } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { LogoutButton, useMe } from '../../features/auth'
+import { LogoutButton, useLoginPrompt, useMe } from '../../features/auth'
+import { MoreMenu } from '../../features/reaction/ReactionBar'
+import { ReportModal } from '../../features/report/ReportModal'
 import { PostList } from '../../features/post'
 import { useTools } from '../../features/topic/api'
 import { FollowButton, TriedRecordRow, useProfile, useSavedPosts, useUserPosts, useUserTried, type Profile } from '../../features/user'
@@ -80,9 +83,28 @@ function ProfileHeader({ profile, mine }: { profile: Profile; mine: boolean }) {
           <LogoutButton className={styles.wide} />
         </div>
       ) : (
-        <FollowButton nickname={profile.nickname} following={profile.following} wide />
+        <div className={styles.actions}>
+          <FollowButton nickname={profile.nickname} following={profile.following} wide />
+          <ReportUser profile={profile} />
+        </div>
       )}
     </header>
+  )
+}
+
+// 다른 회원의 프로필에서 회원을 신고한다
+function ReportUser({ profile }: { profile: Profile }) {
+  const { data: me } = useMe()
+  const requestLogin = useLoginPrompt()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <MoreMenu
+        label={`${profile.nickname}님 더 보기`}
+        items={[{ label: '신고하기', icon: <Flag aria-hidden />, danger: true, onSelect: () => (me ? setOpen(true) : requestLogin('신고하려면 로그인해 주세요')) }]}
+      />
+      <ReportModal open={open} target={{ type: 'USER', id: profile.id }} onClose={() => setOpen(false)} />
+    </>
   )
 }
 

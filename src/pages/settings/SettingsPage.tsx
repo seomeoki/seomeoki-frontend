@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ImageIcon, TriangleAlert } from 'lucide-react'
-import { Link, useBeforeUnload, useBlocker, useNavigate } from 'react-router'
+import { Link, useBeforeUnload, useBlocker, useNavigate, useSearchParams } from 'react-router'
 import { LoginRequired, LogoutButton, meQueryKey, useMe } from '../../features/auth'
 import { useTools, useTopics } from '../../features/topic/api'
 import { updateProfile, useProfile, type Profile } from '../../features/user'
+import { Withdraw } from '../../features/user/Withdraw'
 import { ApiError, IMAGE_TYPES, uploadImage } from '../../shared/api'
 import { Avatar, Button, Chip, ConfirmModal, Input, Textarea, iconButtonClass, useToast } from '../../shared/ui'
 import styles from './SettingsPage.module.css'
@@ -18,6 +19,7 @@ const TOOLS_MAX = 20
 export default function SettingsPage() {
   const { data: me, isPending } = useMe()
   const profile = useProfile(me?.nickname ?? '')
+  const [params, setParams] = useSearchParams()
 
   if (isPending || (me && profile.isPending)) return <p className={styles.status} role="status">불러오는 중이에요</p>
   if (!me?.nickname) return <LoginRequired title="로그인한 뒤에 볼 수 있어요" description="프로필을 고치거나 로그아웃할 수 있는 곳이에요" />
@@ -29,6 +31,8 @@ export default function SettingsPage() {
       </div>
     )
   }
+  // 탈퇴는 설정 안의 흐름이라 주소의 쿼리로 연다
+  if (params.get('step') === 'withdraw') return <Withdraw onCancel={() => setParams({})} />
   // 저장해 닉네임이 바뀌면 새 값으로 처음부터 그린다
   return <ProfileForm key={profile.data.nickname} profile={profile.data} />
 }
@@ -186,6 +190,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       <section className={styles.account} aria-labelledby="account-title">
         <h2 id="account-title" className="text-headline">계정</h2>
         <LogoutButton onLeave={() => (leaving.current = true)} />
+        <Link to="/settings?step=withdraw" className={styles.withdraw}>탈퇴하기</Link>
       </section>
 
       <ConfirmModal
