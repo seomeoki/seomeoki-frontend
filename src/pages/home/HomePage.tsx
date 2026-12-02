@@ -1,34 +1,15 @@
 import { UserRound } from 'lucide-react'
-import { useSearchParams } from 'react-router'
 import { useLoginPrompt, useMe } from '../../features/auth'
-import { PostCard, PostList, postTypeLabel, usePinnedPosts, usePostList, type Feed, type PostType, type Sort } from '../../features/post'
+import { POST_TYPES, PostCard, PostList, postTypeLabel, useListFilter, usePinnedPosts, usePostList, type Feed, type PostType } from '../../features/post'
 import { useTopics } from '../../features/topic/api'
 import { Button, Chip } from '../../shared/ui'
 import { PersonList, PersonRow, useRecommendedPeople } from '../../features/user'
 import styles from './HomePage.module.css'
 
-const TYPES = Object.keys(postTypeLabel) as PostType[]
-
-// 전환, 정렬, 유형 필터는 주소에 남겨 새로고침과 공유에도 같은 화면이 열리게 한다
-function useHomeFilter() {
-  const [params, setParams] = useSearchParams()
-  const feed: Feed = params.get('feed') === 'following' ? 'following' : 'all'
-  const sort: Sort = params.get('sort') === 'popular' ? 'popular' : 'latest'
-  const rawType = params.get('type') as PostType | null
-  const type = rawType && TYPES.includes(rawType) ? rawType : undefined
-  const update = (key: string, value?: string) => {
-    const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    setParams(next, { replace: true })
-  }
-  return { feed, sort, type, update }
-}
-
 export default function HomePage() {
   const { data: me, isPending: mePending } = useMe()
   const requestLogin = useLoginPrompt()
-  const { feed: requestedFeed, sort, type, update } = useHomeFilter()
+  const { feed: requestedFeed, sort, type, update } = useListFilter()
   // 방문자는 팔로잉 피드를 볼 수 없다
   const feed = me ? requestedFeed : 'all'
   const list = usePostList({ feed, sort, type }, !mePending)
@@ -67,7 +48,7 @@ export default function HomePage() {
       </div>
       <div className={styles.types} role="group" aria-label="글 유형">
         <Chip selected={!type} onClick={() => update('type')}>전체</Chip>
-        {TYPES.map((value) => (
+        {POST_TYPES.map((value) => (
           <Chip key={value} selected={type === value} onClick={() => update('type', value)}>{postTypeLabel[value]}</Chip>
         ))}
       </div>

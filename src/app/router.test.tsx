@@ -21,7 +21,7 @@ afterEach(() => {
 
 describe('라우터', () => {
   it.each([
-    ['/topics/study', '주제별 공간'],
+    ['/topics', '주제'],
     ['/posts/12/edit', '글 수정'],
     ['/wiki/claude/history', '수정 이력'],
     ['/guide/privacy', '개인정보 처리방침'],
