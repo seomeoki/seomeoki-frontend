@@ -161,7 +161,9 @@ describe('글 수정', () => {
     await user.type(body, ' 더함')
     await user.click(screen.getByRole('button', { name: '저장' }))
     expect(await screen.findByText('글 상세 화면')).toBeInTheDocument()
-    expect(sent[0]).toMatchObject({ title: '제목', body: '본문 더함', tags: ['영어'] })
+    expect(sent[0]).toMatchObject({ body: '본문 더함', tags: ['영어'] })
+    expect(sent[0]).not.toHaveProperty('title')
+    expect(sent[0]).not.toHaveProperty('topicId')
     expect(sent[0].type).toBeUndefined()
   })
 
