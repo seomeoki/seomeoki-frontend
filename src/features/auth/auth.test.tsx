@@ -74,6 +74,17 @@ describe('공통 레이아웃의 로그인 처리', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/onboarding'))
   })
 
+  it('로그인 안내 창에서 네이버를 선택하면 보던 위치를 기억하고 인증을 시작한다', async () => {
+    mockApi(() => unauthorized())
+    renderRoutes(routes, '/posts/3?tab=tried')
+    await userEvent.click(await screen.findByRole('button', { name: '좋아요' }))
+    const naver = await screen.findByRole('button', { name: '네이버로 계속하기' })
+    vi.stubGlobal('location', { assign: vi.fn() })
+    await userEvent.click(naver)
+    expect(window.location.assign).toHaveBeenCalledWith('/oauth2/authorization/naver')
+    expect(peekReturnTo()).toBe('/posts/3?tab=tried')
+  })
+
   it('로그인한 회원은 맡겨 둔 위치로 돌아가고 알림 수를 메뉴에 보여 준다', async () => {
     sessionStorage.setItem('seomeoki.loginReturnTo', '/posts/3')
     mockApi((url) => {
