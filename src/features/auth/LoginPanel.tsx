@@ -14,6 +14,7 @@ export function LoginPanel({ returnTo }: Props) {
       <div className={styles.buttons}>
         <Button variant="secondary" onClick={() => startLogin('google', returnTo)} data-autofocus>구글로 계속하기</Button>
         <Button variant="secondary" onClick={() => startLogin('kakao', returnTo)}>카카오로 계속하기</Button>
+        <Button variant="secondary" onClick={() => startLogin('naver', returnTo)}>네이버로 계속하기</Button>
       </div>
       <p className={styles.note}>
         처음이면 가입할 때 이용 약관, 개인정보 처리방침, 위키 공개 라이선스에 동의를 받아요
