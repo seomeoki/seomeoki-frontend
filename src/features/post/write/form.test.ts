@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyForm, findSecrets, toRequest, validate } from './form'
+import { emptyForm, findSecrets, isBlank, postBody, toRequest, validate } from './form'
 
 describe('글쓰기 양식', () => {
   it('유형마다 필수 항목을 검사한다', () => {
@@ -22,5 +22,15 @@ describe('글쓰기 양식', () => {
 
   it('인증 키처럼 보이는 줄을 찾는다', () => {
     expect(findSecrets({ ...emptyForm('STORY'), body: '안녕\nsk-abcdefghijklmnopqrstu' })).toEqual([{ field: 'body', message: '2번째 줄에 인증 키처럼 보이는 값이 있어요' }])
+  })
+
+  it('질문의 두 입력과 소제목을 합쳐서 본문 길이를 검사한다', () => {
+    const form = { ...emptyForm('QUESTION'), body: '첫 질문', attempts: '다시 실행했어요' }
+    expect(toRequest(form, false, false).body).toBe('첫 질문\n\n## 해 본 것\n\n다시 실행했어요')
+    expect(postBody({ ...form, attempts: ' ' })).toBe('첫 질문')
+    expect(isBlank({ ...form, body: '' })).toBe(false)
+    const boundary = { ...form, body: '가'.repeat(20000 - postBody({ ...form, body: '' }).length) }
+    expect(validate(boundary).attempts).toBeUndefined()
+    expect(validate({ ...boundary, attempts: boundary.attempts + '나' }).attempts).toBeTruthy()
   })
 })

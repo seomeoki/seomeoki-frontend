@@ -25,9 +25,9 @@ const routes = [{
   ],
 }]
 
-type Setup = { viewer?: object | null; create?: (body: Record<string, unknown>) => Response }
+type Setup = { viewer?: object | null; create?: (body: Record<string, unknown>) => Response; initialPost?: object }
 
-function setup({ viewer = me, create }: Setup = {}) {
+function setup({ viewer = me, create, initialPost }: Setup = {}) {
   const sent: Record<string, unknown>[] = []
   mockApi((url, init) => {
     const path = url.pathname.replace('/api/v1', '')
@@ -42,7 +42,7 @@ function setup({ viewer = me, create }: Setup = {}) {
       sent.push(body)
       return create ? create(body) : Response.json(detail({ id: 31 }), { status: 201 })
     }
-    if (path === '/posts/30' && method === 'GET') return Response.json(detail())
+    if (path === '/posts/30' && method === 'GET') return Response.json(detail(initialPost))
     if (path === '/posts/40' && method === 'GET') return Response.json(detail({ id: 40, author: { id: 9, nickname: '남', profileImageUrl: null, withdrawn: false } }))
     if (path === '/posts/30' && method === 'PATCH') {
       sent.push(JSON.parse(String(init.body)))
@@ -151,6 +151,25 @@ describe('글쓰기', () => {
 })
 
 describe('글 수정', () => {
+  it('코드 안의 소제목을 보존하고 기존 질문의 해 본 것만 따로 편집한다', async () => {
+    const question = '예시 코드\n\n```md\n\n## 해 본 것\n\n예시\n```'
+    const sent = setup({ initialPost: {
+      type: 'QUESTION', body: question + '\n\n## 해 본 것\n\n다시 시도', topicId: 1,
+      tools: [{ ...tools[0], modelName: null }],
+    } })
+    const user = userEvent.setup()
+    renderRoutes(routes, '/posts/30/edit')
+    expect(await screen.findByRole('textbox', { name: '무엇이 막혔나요' })).toHaveValue(question)
+    const attempts = screen.getByRole('textbox', { name: '해 본 것' })
+    expect(attempts).toHaveValue('다시 시도')
+    await user.clear(attempts)
+    await user.type(attempts, '날짜 형식 변경')
+    await user.click(screen.getByRole('tab', { name: '미리보기' }))
+    expect(screen.getByRole('heading', { name: '해 본 것' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(sent[0].body).toBe(question + '\n\n## 해 본 것\n\n날짜 형식 변경'))
+  })
+
   it('기존 값을 채우고 유형은 바꿀 수 없으며 저장하면 PATCH로 보낸다', async () => {
     const sent = setup()
     const user = userEvent.setup()
