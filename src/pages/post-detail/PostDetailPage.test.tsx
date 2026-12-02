@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
@@ -22,7 +22,7 @@ const post = (extra: object = {}) => ({
 
 const routes = [{ element: <AppLayout />, children: [{ path: '/posts/:id', element: <PostDetailPage /> }, { path: '/', element: <p>홈 화면</p> }] }]
 
-function setup({ viewer = null as object | null, detail = post() as object, status = 200, like = 204 } = {}) {
+function setup({ viewer = null as object | null, detail = post() as object, status = 200, like = 204, wiki = () => Response.json([]) } = {}) {
   const calls: string[] = []
   mockApi((url, init) => {
     const path = url.pathname.replace('/api/v1', '')
@@ -30,6 +30,7 @@ function setup({ viewer = null as object | null, detail = post() as object, stat
     if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
     if (path === '/notifications/unread-count') return Response.json({ count: 0 })
     if (path === '/topics') return Response.json([{ id: 1, slug: 'study', name: '공부' }])
+    if (path === '/posts/7/wiki') return wiki()
     if (path.startsWith('/users/')) return Response.json({ following: false })
     if (path === '/posts/7' && (!init.method || init.method === 'GET')) {
       return status === 200 ? Response.json(detail) : Response.json({ code: 'X', message: '실패' }, { status })
@@ -97,6 +98,27 @@ describe('레시피 상세', () => {
 })
 
 describe('글 상세', () => {
+  it('근거 글의 위키 조회가 실패해도 본문을 읽고 같은 화면에서 다시 불러온다', async () => {
+    const wiki = vi.fn()
+      .mockReturnValueOnce(Response.json({ code: 'TEMPORARY', message: '일시 오류' }, { status: 503 }))
+      .mockReturnValueOnce(Response.json([{ id: 11, slug: '프롬프트-빈칸', title: '프롬프트 빈칸 쓰는 법', kind: 'FEATURE', revisionNo: 1, updatedAt: '2026-12-01T00:00:00Z' }]))
+    setup({ wiki })
+    renderRoutes(routes, '/posts/7')
+    const section = within(await screen.findByRole('region', { name: '관련 위키 문서' }))
+    expect(await section.findByRole('alert')).toHaveTextContent('관련 위키 문서를 불러오지 못했어요')
+    expect(screen.getByRole('heading', { name: '영어 단어 시험 문제 만들기' })).toBeInTheDocument()
+    await userEvent.click(section.getByRole('button', { name: '다시 시도' }))
+    expect(await section.findByRole('link', { name: '프롬프트 빈칸 쓰는 법' })).toHaveAttribute('href', `/wiki/${encodeURIComponent('프롬프트-빈칸')}`)
+    expect(wiki).toHaveBeenCalledTimes(2)
+  })
+
+  it('근거로 연결되지 않은 일반 글은 빈 상태와 위키로 이동하는 링크를 표시한다', async () => {
+    setup({ detail: post({ type: 'STORY', title: '일반 이야기', body: '글 내용', recipe: null }) })
+    renderRoutes(routes, '/posts/7')
+    expect(await screen.findByText('아직 이 글과 이어진 위키 문서가 없어요.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '위키에서 찾아보기' })).toHaveAttribute('href', '/wiki')
+  })
+
   it('작성자는 더 보기에서 글을 삭제하고 홈으로 간다', async () => {
     const calls = setup({ viewer: { ...me, id: 2 }, detail: post({ type: 'STORY', recipe: null, body: '본문이에요' }) })
     const user = userEvent.setup()

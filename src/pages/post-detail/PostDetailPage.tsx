@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, CircleCheck, Clock, EyeOff, LoaderCircle, Lock, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Check, ChevronRight, CircleCheck, Clock, EyeOff, LoaderCircle, Lock, RefreshCw, TriangleAlert } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useLoginPrompt, useMe } from '../../features/auth'
 import { CommentSection } from '../../features/comment/CommentSection'
@@ -12,6 +12,7 @@ import { TriedSection } from '../../features/recipe/TriedSection'
 import { ReportModal } from '../../features/report/ReportModal'
 import { useTopics } from '../../features/topic/api'
 import { AuthorLine, FollowButton, useProfile } from '../../features/user'
+import { usePostWiki, wikiPath } from '../../features/wiki/api'
 import { ApiError } from '../../shared/api'
 import { timeAgo } from '../../shared/lib/time'
 import { Markdown } from '../../shared/markdown/Markdown'
@@ -177,6 +178,7 @@ function PostView({ post }: { post: PostDetail }) {
       )}
 
       <CommentSection postId={post.id} postAuthorId={post.author.id} question={question} acceptedCommentId={post.acceptedCommentId} postAuthor={post.author} />
+      <RelatedWiki postId={post.id} recipe={post.type === 'RECIPE'} />
 
       <ConfirmModal
         open={deleting}
@@ -190,6 +192,35 @@ function PostView({ post }: { post: PostDetail }) {
       />
       <ReportModal open={reporting} target={{ type: 'POST', id: post.id }} onClose={() => setReporting(false)} />
     </article>
+  )
+}
+
+function RelatedWiki({ postId, recipe }: { postId: number; recipe: boolean }) {
+  const documents = usePostWiki(postId)
+  return (
+    <section aria-labelledby="post-wiki" className={styles.relatedWiki}>
+      <h2 id="post-wiki" className="text-headline">관련 위키 문서</h2>
+      {documents.isPending ? <p role="status">관련 위키 문서를 불러오는 중이에요</p>
+        : documents.isError ? (
+          <>
+            <p role="alert">관련 위키 문서를 불러오지 못했어요</p>
+            <Button variant="secondary" loading={documents.isFetching} onClick={() => documents.refetch()}>다시 시도</Button>
+          </>
+        ) : documents.data.length ? (
+          <ul>
+            {documents.data.map((doc) => (
+              <li key={doc.id}>
+                <Link to={wikiPath(doc.slug)}>{doc.title}<ChevronRight aria-hidden /></Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <>
+            <p>{recipe ? '아직 이 레시피와 이어진 위키 문서가 없어요. 레시피에 쓰인 도구나 방법을 위키에 정리해 주면 여기에 보여요.' : '아직 이 글과 이어진 위키 문서가 없어요.'}</p>
+            <Link className={styles.wikiHome} to="/wiki">위키에서 찾아보기</Link>
+          </>
+        )}
+    </section>
   )
 }
 
