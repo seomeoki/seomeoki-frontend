@@ -89,7 +89,7 @@ export const guideDocs: Record<string, { title: string; updated: string; body: s
 
 ## 문의
 
-개인정보 처리 담당자와 문의처는 확정한 뒤 이 문서에 안내해요.`,
+서비스 운영자 이름과 공개 문의처는 확정한 뒤 이 문서에 안내해요.`,
   },
   license: {
     title: '위키 공개 라이선스',
