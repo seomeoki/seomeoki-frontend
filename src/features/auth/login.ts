@@ -13,6 +13,11 @@ function safePath(value: string | null) {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : null
 }
 
+// 로그인 화면으로 보내기 전에 돌아올 위치를 적어 둔다
+export function rememberReturnTo(path: string) {
+  sessionStorage.setItem(RETURN_KEY, path)
+}
+
 export function peekReturnTo() {
   return safePath(sessionStorage.getItem(RETURN_KEY))
 }

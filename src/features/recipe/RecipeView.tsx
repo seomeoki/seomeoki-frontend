@@ -12,10 +12,12 @@ type Props = {
   recipe: Recipe
   imageUrls: string[]
   loggedIn: boolean
+  // 글쓰기 미리보기에서는 복사 수를 기록하지 않는다
+  preview?: boolean
 }
 
 // 레시피 상세의 확인 날짜부터 잘 안될 때까지
-export function RecipeView({ postId, recipe, imageUrls, loggedIn }: Props) {
+export function RecipeView({ postId, recipe, imageUrls, loggedIn, preview }: Props) {
   const toast = useToast()
   const [values, setValues] = useState<Record<string, string>>({})
   const [checked, setChecked] = useState(false)
@@ -30,7 +32,7 @@ export function RecipeView({ postId, recipe, imageUrls, loggedIn }: Props) {
       toast({ kind: 'error', message: '복사하지 못했어요. 프롬프트를 길게 눌러 직접 복사해 주세요' })
       return
     }
-    recordCopy(postId, loggedIn)
+    if (!preview) recordCopy(postId, loggedIn)
     if (unfilled > 0) {
       toast({
         kind: 'info',

@@ -3,5 +3,5 @@ export { fetchMe, logout, meQueryKey, unreadCountQueryKey, useMe, useUnreadCount
 export { LoginModal } from './LoginModal'
 export { LoginPanel } from './LoginPanel'
 export { LoginRequired } from './LoginRequired'
-export { peekReturnTo, startLogin, takeReturnTo } from './login'
+export { peekReturnTo, rememberReturnTo, startLogin, takeReturnTo } from './login'
 export { LoginPromptContext, useLoginPrompt, type RequestLogin } from './loginPrompt'
