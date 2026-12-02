@@ -10,13 +10,16 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fieldErrors: FieldError[]
+  // 공통 형식 밖의 값. 위키 편집 충돌의 current 같은 것
+  readonly body: Record<string, unknown>
 
-  constructor(status: number, body: ErrorBody) {
+  constructor(status: number, body: ErrorBody & Record<string, unknown>) {
     super(body.message)
     this.name = 'ApiError'
     this.status = status
     this.code = body.code
     this.fieldErrors = body.fieldErrors ?? []
+    this.body = body
   }
 }
 
@@ -47,8 +50,9 @@ function buildUrl(path: string, query?: Query) {
 async function toApiError(response: Response) {
   const fallback: ErrorBody = { code: 'UNKNOWN', message: '요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요' }
   try {
-    const body = (await response.json()) as Partial<ErrorBody>
+    const body = (await response.json()) as Partial<ErrorBody> & Record<string, unknown>
     return new ApiError(response.status, {
+      ...body,
       code: body.code ?? fallback.code,
       message: body.message ?? fallback.message,
       fieldErrors: body.fieldErrors,
