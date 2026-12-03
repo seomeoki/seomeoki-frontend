@@ -1,4 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { communityEnabled } from '../features/community/boards'
 import NotFoundPage from '../pages/not-found/NotFoundPage'
 import { AppLayout } from './layout/AppLayout'
 import { RouteError } from './RouteError'
@@ -42,6 +43,7 @@ export const routes: RouteObject[] = [
           { path: 'login', ...page(() => import('../pages/login/LoginPage')) },
           { path: 'onboarding', ...page(() => import('../pages/onboarding/OnboardingPage')) },
           { path: 'settings', handle: 'member', ...page(() => import('../pages/settings/SettingsPage')) },
+          ...(communityEnabled() ? [{ path: 'settings/agents', handle: 'member', ...page(() => import('../pages/agents/MyAgentsPage')) }] : []),
           { path: 'admin', handle: 'member', ...page(() => import('../pages/admin/AdminPage')) },
           { path: 'withdrawn', ...page(() => import('../pages/withdrawn/WithdrawnPage')) },
           { path: 'guide/:doc', ...page(() => import('../pages/guide/GuidePage')) },
