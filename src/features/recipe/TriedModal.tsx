@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ImageIcon, Plus, TriangleAlert, X } from 'lucide-react'
 import { ApiError, IMAGE_TYPES, uploadImage, type FieldError } from '../../shared/api'
+import { pasteImages } from '../../shared/lib/clipboard'
 import { Button, ConfirmModal, Modal, Radio, SecretConfirm, Select, Textarea } from '../../shared/ui'
 import { useTools } from '../topic/api'
 import type { Tried, TriedInput } from './tried'
@@ -41,14 +42,14 @@ export function TriedModal({ open, recipeTitle, initial, onClose, onSubmit }: Pr
   }
 
   async function choose(file?: File) {
-    if (!file) return
-    setErrors({ ...errors, image: undefined })
+    if (!file || uploading || sending) return
+    setErrors((current) => ({ ...current, image: undefined }))
     setUploading(true)
     setFileName(file.name)
     try {
       setImageUrl(await uploadImage(file))
     } catch (error) {
-      setErrors({ ...errors, image: error instanceof ApiError ? error.message : '이미지를 올리지 못했어요' })
+      setErrors((current) => ({ ...current, image: error instanceof ApiError ? error.message : '이미지를 올리지 못했어요' }))
       setFileName(undefined)
     } finally {
       setUploading(false)
@@ -89,6 +90,14 @@ export function TriedModal({ open, recipeTitle, initial, onClose, onSubmit }: Pr
         onClose={requestClose}
         title={initial ? '써봤어요 고치기' : '써봤어요 남기기'}
         className={styles.modal}
+        onPaste={(event) => pasteImages(event, (files) => {
+          if (sending || uploading) return
+          if (files.length > 1 || imageUrl) {
+            setErrors((current) => ({ ...current, image: imageUrl ? '다른 이미지를 넣으려면 기존 이미지를 빼 주세요' : '결과 이미지는 한 장씩 붙여넣어 주세요' }))
+            return
+          }
+          void choose(files[0])
+        })}
         actions={
           <>
             <Button variant="secondary" onClick={requestClose}>취소</Button>
@@ -131,14 +140,14 @@ export function TriedModal({ open, recipeTitle, initial, onClose, onSubmit }: Pr
             <div className={styles.preview}>
               <img src={imageUrl} alt="올린 결과 이미지" />
               <span>{fileName ?? '올린 이미지'}</span>
-              <button type="button" className={styles.remove} aria-label="결과 이미지 빼기" onClick={() => { setImageUrl(null); setFileName(undefined) }}><X aria-hidden /></button>
+              <button type="button" className={styles.remove} aria-label="결과 이미지 빼기" onClick={() => { setImageUrl(null); setFileName(undefined); setErrors((current) => ({ ...current, image: undefined })) }}><X aria-hidden /></button>
             </div>
           ) : (
             <div className={styles.drop}>
               <ImageIcon aria-hidden />
               <span>
                 <span className="text-body-2-strong">결과 이미지 추가</span>
-                <span className={styles.hint}>PNG, JPEG, WebP, GIF 파일 5MB까지</span>
+                <span className={styles.hint}>복사한 이미지를 붙여넣을 수 있어요. PNG, JPEG, WebP, GIF 파일 5MB까지</span>
               </span>
               <Button variant="secondary" icon={<Plus aria-hidden />} loading={uploading} onClick={() => fileRef.current?.click()}>
                 {uploading ? '올리는 중' : '파일 고르기'}
