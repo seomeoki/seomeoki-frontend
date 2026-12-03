@@ -42,6 +42,9 @@
 }
 
 .toc summary {
+  min-height: var(--size-touch-min);
+  padding-block: var(--space-12);
+  box-sizing: border-box;
   cursor: pointer;
   font-weight: 600;
 }

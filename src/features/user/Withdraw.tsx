@@ -46,9 +46,11 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
     finished.current = true
     queryClient.clear()
     queryClient.setQueryData(meQueryKey, viewer)
-    toast(success
-      ? { kind: 'success', message: '탈퇴했어요. 그동안 함께해 주셔서 고마워요' }
-      : { kind: 'info', message: viewer ? '로그인 계정이 바뀌었어요. 탈퇴 결과를 확인할 수 없어요.' : '로그인이 종료됐어요. 탈퇴 결과를 확인할 수 없어요.' })
+    if (success) {
+      navigate('/withdrawn', { replace: true, state: { handling } })
+      return
+    }
+    toast({ kind: 'info', message: viewer ? '로그인 계정이 바뀌었어요. 탈퇴 결과를 확인할 수 없어요.' : '로그인이 종료됐어요. 탈퇴 결과를 확인할 수 없어요.' })
     navigate('/', { replace: true })
   }
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Ban, Bell, CloudOff, Hourglass, Lock, ServerCrash, TriangleAlert, Wrench } from 'lucide-react'
 import { Link } from 'react-router'
+import { useSession } from '../../features/auth'
 import { Button, buttonClass } from '../../shared/ui'
 import styles from './ErrorScreen.module.css'
 
@@ -19,7 +20,17 @@ const copy: Record<ErrorKind, { icon: ReactNode; title: string; text: string; re
 type Props = { kind: ErrorKind; onRetry?: () => void; title?: string }
 
 // 주소가 없는 오류 화면. 무슨 일인지와 홈으로 가는 길, 다시 할 수 있으면 다시 시도를 둔다
-export function ErrorScreen({ kind, onRetry, title }: Props) {
+export function ErrorScreen(props: Props) {
+  return props.kind === 'forbidden' ? <Forbidden {...props} /> : <Screen {...props} />
+}
+
+// 서버는 제한 계정의 쓰기도 같은 403으로 막으므로 내 계정 상태로 구분한다
+function Forbidden(props: Props) {
+  const { data: me } = useSession()
+  return <Screen {...props} kind={me?.status === 'RESTRICTED' ? 'restricted' : 'forbidden'} />
+}
+
+function Screen({ kind, onRetry, title }: Props) {
   const c = copy[kind]
   return (
     <section className={styles.page} role="alert">
