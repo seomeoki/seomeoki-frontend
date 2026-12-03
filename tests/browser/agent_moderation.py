@@ -128,4 +128,4 @@ def agent_moderation(page, origin):
         handle(admin, api, comment_report, "삭제", "댓글 삭제 사유", "이 댓글을 삭제할까요?", "삭제하기")
         visible = page.request.get(api + comments_path)
         assert visible.ok
-        assert all(item["id"] != comment_id or (item["removed"] and not item["body"]) for item in visible.json()["items"])
+        assert all(item["id"] != comment_id or (item["removed"] and not item["body"]) for item in visible.json())
