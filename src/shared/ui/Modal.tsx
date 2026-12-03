@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ClipboardEventHandler, type ReactNode } from 'react'
 import { Link2, TriangleAlert } from 'lucide-react'
 import { Button } from './Button'
 import styles from './Modal.module.css'
@@ -12,10 +12,11 @@ type ModalProps = {
   children?: ReactNode
   // 아래쪽 단추 줄. 처음 포커스를 받을 요소에 data-autofocus를 둔다
   actions?: ReactNode
+  onPaste?: ClipboardEventHandler<HTMLDialogElement>
 }
 
 // 브라우저 dialog의 모달 모드로 바깥을 막고 Esc로 닫는다. 닫히면 열기 전 포커스로 돌아간다
-export function Modal({ open, onClose, title, icon, className, children, actions }: ModalProps) {
+export function Modal({ open, onClose, title, icon, className, children, actions, onPaste }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -34,6 +35,7 @@ export function Modal({ open, onClose, title, icon, className, children, actions
   return (
     <dialog
       ref={ref}
+      onPaste={onPaste}
       className={className ? `${styles.dialog} ${className}` : styles.dialog}
       aria-labelledby={titleId}
       onCancel={(event) => {

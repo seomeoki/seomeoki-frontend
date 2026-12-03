@@ -160,7 +160,8 @@ export function WikiForm({ me, doc, initial }: Props) {
       return
     }
     if (error.code === 'WIKI_SLUG_TAKEN') {
-      setTaken(toSlug(fields.title))
+      const slug = error.body.slug
+      setTaken(typeof slug === 'string' && slug.length > 0 ? slug : toSlug(fields.title))
       setErrors({ title: '같은 이름의 문서가 이미 있어요' })
       return focusFirst({ title: 'x' })
     }

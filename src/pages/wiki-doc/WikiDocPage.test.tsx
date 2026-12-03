@@ -27,7 +27,7 @@ function setup({ wiki = doc(), user = null as object | null, comments = [] as ob
     if (path === '/wiki/맞춤-지침') return Response.json(wiki)
     if (path === '/wiki/맞춤-지침/comments') return Response.json(comments)
     if (path === '/tools') return Response.json([])
-    if (path === '/search') return Response.json({ query: '', posts: { items: [], nextCursor: null }, wiki: null })
+    if (path === '/wiki/맞춤-지침/related-posts') return Response.json([{ id: 22, type: 'QUESTION', title: '지침 편집 질문', likeCount: 1, commentCount: 0 }])
     if (path === '/wiki/recent') return Response.json({ items: [{ id: 1, slug: '토큰', title: '토큰', revisionNo: 2, body: null, editor, summary: '오타 수정', revertedFrom: null, createdAt: daysAgo(0) }], nextCursor: null })
     if (path === '/wiki') {
       const kind = url.searchParams.get('kind')
@@ -126,5 +126,12 @@ describe('위키 문서', () => {
     renderRoutes(routes, '/wiki/맞춤-지침')
     await screen.findByText('아직 댓글이 없어요. 첫 댓글을 남겨 주세요')
     expect(calls).toContain('GET /wiki/맞춤-지침/comments')
+  })
+
+  it('문서를 읽을 때 검색 기록을 남기지 않고 문서의 관련 글을 연결한다', async () => {
+    const calls = setup()
+    renderRoutes(routes, '/wiki/맞춤-지침')
+    expect(await screen.findByRole('link', { name: /지침 편집 질문/ })).toHaveAttribute('href', '/posts/22')
+    expect(calls).not.toContain('GET /search')
   })
 })
