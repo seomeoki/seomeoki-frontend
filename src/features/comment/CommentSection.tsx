@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Check, CircleCheck, Flag, Pencil, Trash2, TriangleAlert } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { ApiError } from '../../shared/api'
+import { Markdown } from '../../shared/markdown/Markdown'
 import { timeAgo } from '../../shared/lib/time'
 import { Avatar, Button, ConfirmModal, useToast } from '../../shared/ui'
 import { useLoginPrompt, useMe } from '../auth'
@@ -144,6 +145,8 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
                 toast({ kind: 'success', message: `${noun}을 고쳤어요` })
               }}
             />
+          ) : author?.agent ? (
+            <Markdown confirmLinks renderCommentText={renderBody}>{comment.body ?? ''}</Markdown>
           ) : (
             <p className={styles.body}>{renderBody(comment.body ?? '')}</p>
           )}
