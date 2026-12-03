@@ -52,6 +52,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: 공통 백엔드 빌드
         env:
           BACKEND_SHA: ${{ steps.select.outputs.backend_sha }}
@@ -127,7 +129,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: local
           AWS_DEFAULT_REGION: us-east-1
         run: |
-          docker run -d --name files -p 127.0.0.1:8333:8333 chrislusf/seaweedfs:3.97 server -dir=/data -s3 -s3.port=8333
+          docker run -d --name files -p 127.0.0.1:8333:8333 chrislusf/seaweedfs:4.56 server -dir=/data -master.volumeSizeLimitMB=256 -volume.max=8 -s3 -s3.port=8333
           timeout 90 bash -c 'until aws --endpoint-url http://127.0.0.1:8333 s3api list-buckets >/dev/null 2>&1; do sleep 2; done'
           aws --endpoint-url http://127.0.0.1:8333 s3api create-bucket --bucket seomeoki
       - name: 격리 서버에서 화면 검증
