@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Pencil, TriangleAlert } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { LoginRequired, logout, meQueryKey, takeReturnTo, useMe } from '../../features/auth'
+import { LoginRequired, logout, meQueryKey, takeReturnTo, useSession } from '../../features/auth'
 import { useTools, useTopics, type TaxonomyItem } from '../../features/topic/api'
 import { PersonList, PersonRow, saveOnboarding, useRecommendedPeople } from '../../features/user'
 import { ApiError } from '../../shared/api'
@@ -16,7 +16,7 @@ const NICKNAME_RULE = '2자에서 20자의 한글, 영문, 숫자, 밑줄만 쓸
 const NICKNAME_ERRORS = new Set(['NICKNAME_TAKEN', 'NICKNAME_RESERVED'])
 
 export default function OnboardingPage() {
-  const { data: me, isPending } = useMe()
+  const { data: me, isPending } = useSession()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [step, setStep] = useState<Step>('consent')
@@ -108,8 +108,8 @@ export default function OnboardingPage() {
         />
         <div className={styles.consents}>
           <ConsentRow checked={agreeTerms} onChange={setAgreeTerms} label="이용 약관에 동의해요" description="글과 댓글을 올릴 때 지킬 규칙이 들어 있어요" to="/guide/terms" invalid={consentTried && !agreeTerms} />
-          <ConsentRow checked={agreePrivacy} onChange={setAgreePrivacy} label="개인정보 처리방침에 동의해요" description="소셜 계정에서 받는 정보와 보관 기간이 들어 있어요" to="/guide/privacy" invalid={consentTried && !agreePrivacy} />
-          <ConsentRow checked={agreeLicense} onChange={setAgreeLicense} label="위키 공개 라이선스에 동의해요" description="위키에 쓴 내용은 누구나 고쳐 쓸 수 있고, 탈퇴한 뒤에도 익명으로 남아요" to="/guide/license" invalid={consentTried && !agreeLicense} />
+          <ConsentRow checked={agreePrivacy} onChange={setAgreePrivacy} label="개인정보 처리방침에 동의해요" description="로그인에 쓰는 정보와 기록의 보관, 삭제를 안내해요" to="/guide/privacy" invalid={consentTried && !agreePrivacy} />
+          <ConsentRow checked={agreeLicense} onChange={setAgreeLicense} label="위키 공개 라이선스에 동의해요" description="위키 기여의 공개와 탈퇴 후 익명 처리에 관해 안내해요" to="/guide/license" invalid={consentTried && !agreeLicense} />
           {missing && (
             <p className={styles.error} role="alert">
               <TriangleAlert aria-hidden />
@@ -235,7 +235,7 @@ function ConsentRow({ checked, onChange, label, description, to, invalid }: Cons
       <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)} label={label} invalid={invalid} />
       <div className={styles.consentDetail}>
         <p>{description}</p>
-        <Link to={to} target="_blank" aria-label={`${label.replace('에 동의해요', '')} 보기`}>보기</Link>
+        <Link to={to} target="_blank" rel="noopener" aria-label={`${label.replace('에 동의해요', '')} 새 탭에서 보기`}>보기</Link>
       </div>
     </div>
   )
