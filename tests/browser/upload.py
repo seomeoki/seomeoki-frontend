@@ -18,9 +18,9 @@ def upload(page, origin):
     photo = page.get_by_role("group", name="프로필 사진")
     save = page.get_by_role("button", name="저장", exact=True)
 
-    def choose():
+    def choose(selected=picture):
         with page.expect_response(lambda response: response.url == presign and response.request.method == "POST") as signed:
-            file.set_input_files(picture)
+            file.set_input_files(selected)
         return signed.value
 
     def save_profile():
@@ -30,7 +30,19 @@ def upload(page, origin):
         assert saved.value.ok, saved.value.status
         return saved.value.json()
 
-    first = choose()
+    public_profile = origin + "/api/v1/users/" + quote(page.get_by_label("닉네임", exact=True).input_value())
+    before = page.request.get(public_profile).json()["profileImageUrl"]
+    uploads = origin + "/api/v1/files/uploads/"
+    with page.expect_response(lambda response: response.url.startswith(uploads) and response.request.method == "PUT") as rejected:
+        ticket = choose({"name": "unreadable.png", "mimeType": "image/png", "buffer": b"not an image"})
+        assert ticket.ok, ticket.status
+    assert rejected.value.status == 400 and rejected.value.json()["code"] == "INVALID_IMAGE"
+    expect(alert).to_contain_text("이미지를 올리지 못했어요")
+    assert page.request.get(public_profile).json()["profileImageUrl"] == before
+
+    with page.expect_response(lambda response: response.url.startswith(uploads) and response.request.method == "PUT") as uploaded:
+        first = choose()
+    assert uploaded.value.ok, uploaded.value.status
     assert first.ok, first.status
     first_url = first.json()["fileUrl"]
     expect(photo.locator("img")).to_have_attribute("src", first_url)
