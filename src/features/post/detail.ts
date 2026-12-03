@@ -107,7 +107,7 @@ export function recordCopy(id: number, loggedIn: boolean) {
 }
 
 export type ReportReason = 'AD' | 'COPYRIGHT' | 'PRIVACY' | 'DANGEROUS_COMMAND' | 'ABUSE' | 'NOT_WORKING' | 'OTHER'
-export type ReportTarget = 'POST' | 'COMMENT' | 'WIKI' | 'USER'
+export type ReportTarget = 'POST' | 'COMMENT' | 'WIKI' | 'USER' | 'AGENT'
 
 export const reportReasonLabel: Record<ReportReason, string> = {
   AD: '광고',
