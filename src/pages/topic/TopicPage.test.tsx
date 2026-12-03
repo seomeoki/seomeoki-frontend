@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi, renderRoutes, unauthorized } from '../../test/render'
@@ -17,16 +17,16 @@ const routes = [
   { path: '*', element: <p>다른 화면</p> },
 ]
 
-function setup({ topicPosts = [post(1), post(2), post(3)], space = {} as object, status = 200 } = {}) {
+function setup({ topicPosts = [post(1), post(2), post(3)], space = {} as object, status = 200, currentTopic = topic } = {}) {
   const requests: string[] = []
   mockApi((url) => {
     const path = url.pathname.replace('/api/v1', '')
     if (path === '/auth/me') return unauthorized()
     if (path === '/topics') return Response.json([topic])
-    if (path === '/topics/development') {
+    if (path === `/topics/${currentTopic.slug}`) {
       if (status !== 200) return Response.json({ code: 'INTERNAL_ERROR', message: '잠시 뒤 다시 시도해 주세요' }, { status })
       return Response.json({
-        topic, popularRecipes: [post(10, { type: 'RECIPE', title: '인기 레시피 글' })],
+        topic: currentTopic, popularRecipes: [post(10, { type: 'RECIPE', title: '인기 레시피 글' })],
         activePeople: [{ user: author, postCount: 4 }], unansweredQuestions: [post(20, { type: 'QUESTION', title: '대기 질문' })],
         wikiDocuments: [], ...space,
       })
@@ -62,6 +62,37 @@ describe('주제', () => {
     await userEvent.click(screen.getByRole('button', { name: '질문' }))
     await waitFor(() => expect(router.state.location.search).toBe('?type=QUESTION'))
     await waitFor(() => expect(requests).toContain('?feed=all&sort=latest&type=QUESTION&topic=development&size=20'))
+  })
+
+  it('개발 단계 주소와 유형, 정렬을 함께 적용하고 단계만 지운다', async () => {
+    const requests = setup({ topicPosts: [] })
+    const { router } = renderRoutes(routes, '/topics/development?devStage=TEST&sort=popular&type=RECIPE')
+    const stages = await screen.findByRole('group', { name: '개발 단계' })
+    expect(within(stages).getByRole('button', { name: '테스트' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText('테스트 단계에 해당하는 글이 없어요')).toBeInTheDocument()
+    expect(screen.queryByText('개발 주제에는 아직 글이 없어요')).not.toBeInTheDocument()
+    await userEvent.click(within(stages).getByRole('button', { name: '기획' }))
+    await waitFor(() => expect(requests.at(-1)).toContain('sort=popular&type=RECIPE&topic=development&devStage=PLANNING'))
+    await userEvent.click(screen.getByRole('button', { name: '단계 필터 지우기' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?sort=popular&type=RECIPE'))
+    expect(within(stages).getByRole('button', { name: '모든 개발 단계' })).toHaveFocus()
+    expect(requests.at(-1)).not.toContain('devStage')
+  })
+
+  it('지원하지 않는 단계는 조회에 보내지 않는다', async () => {
+    const requests = setup()
+    renderRoutes(routes, '/topics/development?devStage=UNKNOWN')
+    await screen.findByRole('link', { name: '글 3' })
+    expect(screen.getByRole('button', { name: '모든 개발 단계' })).toHaveAttribute('aria-pressed', 'true')
+    expect(requests.every((query) => !query.includes('devStage'))).toBe(true)
+  })
+
+  it('다른 주제에서는 개발 단계 주소를 무시한다', async () => {
+    const requests = setup({ currentTopic: { id: 1, name: '공부', slug: 'study' } })
+    renderRoutes(routes, '/topics/study?devStage=TEST')
+    await screen.findByRole('link', { name: '글 3' })
+    expect(screen.queryByRole('group', { name: '개발 단계' })).not.toBeInTheDocument()
+    expect(requests.every((query) => !query.includes('devStage'))).toBe(true)
   })
 
   it('글이 적으면 첫 글 쓰기를 권하고 전체 인기 글을 함께 보여 준다', async () => {
