@@ -10,6 +10,14 @@ import GuidePage from './GuidePage'
 afterEach(() => vi.unstubAllGlobals())
 
 describe('안내', () => {
+  it('비회원이 신고 주소와 메일을 확인한다', async () => {
+    mockApi(() => unauthorized())
+    renderRoutes([{ path: '/guide/:doc', element: <GuidePage /> }], '/guide/privacy')
+    await userEvent.click(await screen.findByRole('link', { name: '신고 및 문의' }))
+    expect(await screen.findByRole('heading', { level: 1, name: '신고 및 문의' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'devjack050700@gmail.com' })).toHaveAttribute('href', 'mailto:devjack050700@gmail.com')
+  })
+
   it('종전 방침을 직접 열고 현재 방침으로 돌아간다', async () => {
     mockApi(() => unauthorized())
     renderRoutes([
