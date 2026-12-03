@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Lock } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
-import { rememberReturnTo, useMe } from '../../features/auth'
+import { rememberReturnTo, useMe, type Me } from '../../features/auth'
 import { usePost, type PostDetail } from '../../features/post'
 import { fromPost } from '../../features/post/write/form'
 import { PostForm } from '../../features/post/write/PostForm'
@@ -43,11 +43,11 @@ export default function PostEditPage() {
       </section>
     )
   }
-  return <Editor post={post.data} />
+  return <Editor key={post.data.id} me={me} post={post.data} />
 }
 
-function Editor({ post }: { post: PostDetail }) {
+function Editor({ me, post }: { me: Me; post: PostDetail }) {
   const navigate = useNavigate()
   const [initial] = useState(() => fromPost(post))
-  return <PostForm initial={initial} postId={post.id} onBack={() => navigate(`/posts/${post.id}`)} />
+  return <PostForm me={me} initial={initial} postId={post.id} onBack={() => navigate(`/posts/${post.id}`)} />
 }

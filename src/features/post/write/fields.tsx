@@ -3,8 +3,9 @@ import { ImageIcon, Minus, Plus, RotateCcw, TriangleAlert, X } from 'lucide-reac
 import { ApiError, IMAGE_TYPES, checkImage, uploadImage } from '../../../shared/api'
 import { Button } from '../../../shared/ui'
 import type { TaxonomyItem } from '../../topic/api'
-import { LIMITS, type ToolRow } from './form'
+import { LIMITS, type FormErrors, type ToolRow } from './form'
 import styles from './PostForm.module.css'
+import { ToolRequest } from './ToolRequest'
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null
@@ -146,8 +147,9 @@ export function ImagesField({ label, help, urls, onChange, error }: { label: str
 }
 
 // 도구와 모델 이름. 모델은 글자로 적는다
-export function ToolsField({ rows, tools, required, onChange, error }: { rows: ToolRow[]; tools: TaxonomyItem[]; required: boolean; onChange: (rows: ToolRow[]) => void; error?: string }) {
+export function ToolsField({ rows, tools, required, requireModel, onChange, errors }: { rows: ToolRow[]; tools: TaxonomyItem[]; required: boolean; requireModel: boolean; onChange: (rows: ToolRow[]) => void; errors: FormErrors }) {
   const list = rows.length ? rows : [{ toolId: null, modelName: '' }]
+  const error = errors.tools
   const set = (i: number, row: ToolRow) => onChange(list.map((r, j) => (j === i ? row : r)))
   return (
     <fieldset className={styles.fieldset} aria-describedby={error ? 'tools-error' : undefined}>
@@ -165,14 +167,27 @@ export function ToolsField({ rows, tools, required, onChange, error }: { rows: T
             <option value="">도구를 골라 주세요</option>
             {tools.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
-          <input className={styles.input} aria-label={`도구 ${i + 1}의 모델이나 요금제`} placeholder="모델이나 요금제 (선택)" maxLength={LIMITS.model} value={row.modelName} onChange={(e) => set(i, { ...row, modelName: e.target.value })} />
+          <input
+            id={`model-${i}`}
+            className={styles.input}
+            aria-label={requireModel ? `도구 ${i + 1}의 모델명` : `도구 ${i + 1}의 모델이나 요금제`}
+            aria-required={requireModel && row.toolId !== null || undefined}
+            aria-invalid={errors[`model-${i}`] ? true : undefined}
+            aria-describedby={errors[`model-${i}`] ? `model-${i}-error` : undefined}
+            placeholder={requireModel ? '모델명 (필수)' : '모델이나 요금제 (선택)'}
+            maxLength={LIMITS.model}
+            value={row.modelName}
+            onChange={(e) => set(i, { ...row, modelName: e.target.value })}
+          />
           {list.length > 1 && (
             <button type="button" className={styles.iconButton} aria-label={`도구 ${i + 1} 빼기`} onClick={() => onChange(list.filter((_, j) => j !== i))}><Minus aria-hidden /></button>
           )}
+          <FieldError id={`model-${i}`} message={errors[`model-${i}`]} />
         </div>
       ))}
       {list.length < LIMITS.tools && <Button variant="ghost" className={styles.addButton} icon={<Plus aria-hidden />} onClick={() => onChange([...list, { toolId: null, modelName: '' }])}>도구 더하기</Button>}
       <FieldError id="tools" message={error} />
+      <ToolRequest tools={tools} />
     </fieldset>
   )
 }
