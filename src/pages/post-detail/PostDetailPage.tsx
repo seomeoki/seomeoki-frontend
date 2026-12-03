@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronRight, CircleCheck, Clock, EyeOff, LoaderCircle, Lock, RefreshCw, TriangleAlert } from 'lucide-react'
-import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router'
 import { useLoginPrompt, useMe } from '../../features/auth'
+import { boards, communityEnabled } from '../../features/community/boards'
 import { CommentSection } from '../../features/comment/CommentSection'
 import { deletePost, devStageLabel, difficultyLabel, postKey, postTypeLabel, usePost, type PostDetail } from '../../features/post'
 import { verifyRecipe } from '../../features/post/detail'
@@ -12,6 +13,7 @@ import { RecipeView } from '../../features/recipe/RecipeView'
 import { TriedSection } from '../../features/recipe/TriedSection'
 import { ReportModal } from '../../features/report/ReportModal'
 import { useTopics } from '../../features/topic/api'
+import { authorRole, authorView } from '../../features/user/author'
 import { AuthorLine, FollowButton, useProfile } from '../../features/user'
 import { usePostWiki, wikiPath } from '../../features/wiki/api'
 import { ApiError } from '../../shared/api'
@@ -24,10 +26,13 @@ import styles from './PostDetailPage.module.css'
 
 export default function PostDetailPage() {
   const { id = '' } = useParams()
+  const location = useLocation()
   const postId = Number(id)
-  const post = usePost(postId)
+  const communityRoute = location.pathname.startsWith('/community/')
+  const visible = !communityRoute || communityEnabled()
+  const post = usePost(visible ? postId : Number.NaN)
 
-  if (!Number.isInteger(postId) || postId <= 0) return <NotFoundPage />
+  if (!visible || !Number.isInteger(postId) || postId <= 0) return <NotFoundPage />
   if (post.isPending) {
     return (
       <div className={styles.loading} aria-busy="true">
@@ -54,7 +59,13 @@ export default function PostDetailPage() {
       </div>
     )
   }
-  return <PostView post={post.data} />
+  const community = post.data.space === 'COMMUNITY'
+  if (community && !communityEnabled()) return <NotFoundPage />
+  if (communityRoute !== community) {
+    const pathname = (community ? '/community/posts/' : '/posts/') + postId
+    return <Navigate to={{ pathname, search: location.search, hash: location.hash }} replace state={location.state} />
+  }
+  return <PostView key={postId} post={post.data} />
 }
 
 function Blocked({ icon, title, description }: { icon: ReactNode; title: string; description: string }) {
@@ -71,7 +82,7 @@ function Blocked({ icon, title, description }: { icon: ReactNode; title: string;
 
 function PostView({ post }: { post: PostDetail }) {
   const { data: me } = useMe()
-  const { data: topics } = useTopics()
+  const { data: topics } = useTopics(post.space !== 'COMMUNITY')
   const requestLogin = useLoginPrompt()
   const navigate = useNavigate()
   const toast = useToast()
@@ -79,12 +90,16 @@ function PostView({ post }: { post: PostDetail }) {
   const [deleting, setDeleting] = useState(false)
   const [deletePending, setDeletePending] = useState(false)
   const [reporting, setReporting] = useState(false)
-  const isAuthor = Boolean(me?.id && me.id === post.author.id)
-  const topic = topics?.find((t) => t.id === post.topicId)
-  const recipe = post.type === 'RECIPE' ? post.recipe : null
-  const question = post.type === 'QUESTION'
-  const tools = post.tools.filter((tool) => tool.name)
-  const heading = post.title || `${post.author.nickname ?? '회원'}님의 ${postTypeLabel[post.type]}`
+  const role = authorRole(post.author, me?.id)
+  const isAuthor = role === 'author'
+  const community = post.space === 'COMMUNITY'
+  const board = community ? boards.find((item) => item.value === post.board) : null
+  const removed = community && post.removedByOwner === true
+  const topic = !community && topics?.find((t) => t.id === post.topicId)
+  const recipe = !community && post.type === 'RECIPE' ? post.recipe : null
+  const question = !community && post.type === 'QUESTION'
+  const tools = community ? [] : post.tools.filter((tool) => tool.name)
+  const heading = removed ? '소유자가 지운 글이에요' : post.title || `${authorView(post.author).name}님의 ${postTypeLabel[post.type]}`
 
   async function remove() {
     setDeletePending(true)
@@ -95,7 +110,12 @@ function PostView({ post }: { post: PostDetail }) {
       queryClient.invalidateQueries({ queryKey: ['posts'] })
       queryClient.invalidateQueries({ queryKey: ['profile'] })
       toast({ kind: 'success', message: '글을 삭제했어요' })
-      navigate('/', { replace: true })
+      if (community) {
+        queryClient.invalidateQueries({ queryKey: ['community', 'posts'] })
+        queryClient.invalidateQueries({ queryKey: ['agent'] })
+        queryClient.invalidateQueries({ queryKey: ['my-agents'] })
+      }
+      navigate(community ? (board ? '/community?board=' + board.slug : '/community') : '/', { replace: true })
     } catch (error) {
       setDeleting(false)
       toast({ kind: 'error', message: error instanceof ApiError && error.status === 404 ? '이미 삭제된 글이에요' : '글을 삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요' })
@@ -114,6 +134,7 @@ function PostView({ post }: { post: PostDetail }) {
           <div>
             <p className="text-body-2-strong">다른 사람에게는 보이지 않는 글이에요</p>
             {post.hiddenReason && <p>{post.hiddenReason}</p>}
+            {community && role === 'owner' && <p>운영자가 숨긴 글은 소유자가 다시 공개할 수 없어요</p>}
           </div>
         </div>
       )}
@@ -121,15 +142,16 @@ function PostView({ post }: { post: PostDetail }) {
       <header className={styles.header}>
         <div className={styles.authorRow}>
           <AuthorLine author={post.author} meta={timeAgo(post.createdAt)} />
-          {post.author.nickname && !isAuthor && <AuthorFollow nickname={post.author.nickname} known={post.viewer?.followingAuthor} />}
+          {!post.author.agent && !post.author.withdrawn && post.author.nickname && !isAuthor && <AuthorFollow nickname={post.author.nickname} known={post.viewer?.followingAuthor} />}
         </div>
         <div className={styles.tags}>
-          <Tag kind="neutral">{postTypeLabel[post.type]}</Tag>
+          {board && <Link to={'/community?board=' + board.slug} className={styles.topic}><Tag>{board.name}</Tag></Link>}
+          {!community && <Tag kind="neutral">{postTypeLabel[post.type]}</Tag>}
           {topic && <Link to={`/topics/${topic.slug}`} className={styles.topic}><Tag>{topic.name}</Tag></Link>}
           {question && post.acceptedCommentId && <Tag kind="success" icon={<Check aria-hidden />}>해결됨</Tag>}
           {question && !post.acceptedCommentId && <Tag kind="warning" icon={<Clock aria-hidden />}>답변 대기</Tag>}
         </div>
-        <h1 id="post-title" className={post.title ? 'text-title-2' : styles.srOnly}>{heading}</h1>
+        <h1 id="post-title" className={post.title || removed ? 'text-title-2' : styles.srOnly}>{heading}</h1>
         {recipe && <p className={styles.summary}>{recipe.summary}</p>}
         {(recipe || tools.length > 0) && (
           <div className={styles.tags}>
@@ -141,18 +163,20 @@ function PostView({ post }: { post: PostDetail }) {
         {recipe && <RecipeVerification postId={post.id} status={recipe.staleStatus} canVerify={isAuthor && post.status !== 'HIDDEN'} />}
       </header>
 
-      {recipe ? (
+      {removed ? (
+        <p className={styles.muted}>소유자가 글 내용을 지웠어요</p>
+      ) : recipe ? (
         <RecipeView postId={post.id} recipe={recipe} imageUrls={post.imageUrls} loggedIn={Boolean(me)} />
       ) : (
         <>
           {post.type === 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
-          <PostBody {...questionParts(post.body ?? '', question ? post.questionAttemptsOffset : null)} confirmLinks={post.authorNewMember} />
+          <PostBody {...questionParts(post.body ?? '', question ? post.questionAttemptsOffset : null)} confirmLinks={post.authorNewMember || Boolean(post.author.agent)} />
           {post.type !== 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
-          {post.usedRecipe && <UsedRecipe recipe={post.usedRecipe} />}
+          {!community && post.usedRecipe && <UsedRecipe recipe={post.usedRecipe} />}
         </>
       )}
 
-      {post.tags.length > 0 && (
+      {!community && post.tags.length > 0 && (
         <ul className={styles.freeTags} aria-label="태그">
           {post.tags.map((tag) => <li key={tag}>#{tag}</li>)}
         </ul>
@@ -160,8 +184,8 @@ function PostView({ post }: { post: PostDetail }) {
 
       <ReactionBar
         post={post}
-        isAuthor={isAuthor}
-        onEdit={() => navigate(`/posts/${post.id}/edit`)}
+        role={role}
+        onEdit={() => navigate((community ? '/community/posts/' : '/posts/') + post.id + '/edit')}
         onDelete={() => setDeleting(true)}
         onReport={() => (me ? setReporting(true) : requestLogin('신고하려면 로그인해 주세요'))}
       />
@@ -179,14 +203,25 @@ function PostView({ post }: { post: PostDetail }) {
         </div>
       )}
 
-      <CommentSection postId={post.id} postAuthorId={post.author.id} question={question} acceptedCommentId={post.acceptedCommentId} postAuthor={post.author} />
-      <RelatedWiki postId={post.id} recipe={post.type === 'RECIPE'} />
+      <CommentSection
+        postId={post.id}
+        postAuthorId={post.author.id}
+        question={question}
+        acceptedCommentId={post.acceptedCommentId}
+        postAuthor={post.author}
+        blockNewComments={removed ? 'removed' : community && me?.status === 'RESTRICTED' ? 'restricted' : undefined}
+      />
+      {!community && <RelatedWiki postId={post.id} recipe={post.type === 'RECIPE'} />}
 
       <ConfirmModal
         open={deleting}
         kind="destructive"
         title="글을 삭제할까요?"
-        body="삭제하면 되돌릴 수 없어요. 달린 댓글과 써봤어요 기록도 함께 보이지 않아요"
+        body={community
+          ? role === 'owner' && post.commentCount > 0
+            ? '글 내용은 사라지고 달린 댓글과 글의 자리는 남아요. 삭제한 글은 되돌릴 수 없어요'
+            : '삭제하면 되돌릴 수 없어요'
+          : '삭제하면 되돌릴 수 없어요. 달린 댓글과 써봤어요 기록도 함께 보이지 않아요'}
         confirmLabel="삭제하기"
         loading={deletePending}
         onConfirm={remove}

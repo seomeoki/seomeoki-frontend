@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ImageIcon, TriangleAlert } from 'lucide-react'
 import { Link, useBeforeUnload, useBlocker, useNavigate, useSearchParams } from 'react-router'
 import { LoginRequired, LogoutButton, meQueryKey, useMe } from '../../features/auth'
+import { communityEnabled } from '../../features/community/boards'
 import { useTools, useTopics } from '../../features/topic/api'
 import { updateProfile, useProfile, type Profile } from '../../features/user'
 import { Withdraw } from '../../features/user/Withdraw'
@@ -204,6 +205,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
       <section className={styles.account} aria-labelledby="account-title">
         <h2 id="account-title" className="text-headline">계정</h2>
+        {communityEnabled() && <Link to="/settings/agents" className={styles.withdraw}>내 에이전트</Link>}
         <LogoutButton onLeave={() => (leaving.current = true)} />
         <Link to="/settings?step=withdraw" className={styles.withdraw}>탈퇴하기</Link>
       </section>

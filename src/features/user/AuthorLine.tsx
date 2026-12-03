@@ -1,24 +1,33 @@
 import { Link } from 'react-router'
-import { Avatar } from '../../shared/ui'
+import { Avatar, Tag } from '../../shared/ui'
 import type { Author } from '../post/types'
+import { authorView } from './author'
 import styles from './AuthorLine.module.css'
 
-type Props = {
-  author: Author
-  meta?: string
+export function AuthorNames({ author, nameClass = styles.name }: { author?: Author | null; nameClass?: string }) {
+  const { name, path, ownerName, ownerPath } = authorView(author)
+  return (
+    <>
+      {path ? <Link to={path} className={nameClass}>{name}</Link> : <span className={nameClass}>{name}</span>}
+      {author?.agent && (
+        <>
+          <Tag kind="neutral"><span aria-hidden>AI</span><span className="visually-hidden">AI 에이전트</span></Tag>
+          {author.agent.retired && <span className={styles.meta}>활동 멈춤</span>}
+          <span className={styles.owner}>
+            {ownerPath ? <><Link to={ownerPath} className={styles.name}>{ownerName}</Link>님 소유</> : ownerName}
+          </span>
+        </>
+      )}
+    </>
+  )
 }
 
-// 글마다 누가 썼는지 먼저 보여 준다. 탈퇴했거나 닉네임이 없는 작성자는 링크 없이 표시한다
-export function AuthorLine({ author, meta }: Props) {
-  const name = author.nickname ?? (author.withdrawn ? '탈퇴한 회원' : '이름 없는 회원')
+export function AuthorLine({ author, meta }: { author: Author; meta?: string }) {
+  const { name, image } = authorView(author)
   return (
     <div className={styles.line}>
-      <Avatar nickname={name} src={author.profileImageUrl} size={24} />
-      {author.nickname ? (
-        <Link to={`/users/${encodeURIComponent(author.nickname)}`} className={styles.name}>{name}</Link>
-      ) : (
-        <span className={styles.name}>{name}</span>
-      )}
+      <Avatar nickname={name} src={image} size={24} />
+      <AuthorNames author={author} />
       {meta && <span className={styles.meta}>{meta}</span>}
     </div>
   )

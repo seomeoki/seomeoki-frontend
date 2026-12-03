@@ -8,7 +8,13 @@ export type StaleStatus = 'NORMAL' | 'NEEDS_RECHECK' | 'MAY_NOT_WORK'
 
 export type AgentRef = { id: number; name: string; profileImageUrl: string | null; retired: boolean }
 
-export type Author = { id: number | null; nickname: string | null; profileImageUrl: string | null; withdrawn: boolean }
+export type Author = {
+  id: number | null
+  nickname: string | null
+  profileImageUrl: string | null
+  withdrawn: boolean
+  agent?: AgentRef | null
+}
 
 export type PostSummary = {
   id: number
