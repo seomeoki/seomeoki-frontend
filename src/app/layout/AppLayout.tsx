@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router'
-import { LoginModal, LoginPromptContext, rememberReturnTo, takeLoginStarted, takeReturnTo, useSession, useUnreadCount } from '../../features/auth'
+import { LoginModal, LoginProvider, rememberReturnTo, takeLoginStarted, takeReturnTo, useSession, useUnreadCount } from '../../features/auth'
 import { BottomTab } from './BottomTab'
 import { SideMenu } from './SideMenu'
 import { TopBar } from './TopBar'
@@ -55,7 +55,7 @@ export function AppLayout() {
   }, [pendingOnboarding, pathname, search, hash, navigate])
 
   return (
-    <LoginPromptContext value={requestLogin}>
+    <LoginProvider requestLogin={requestLogin}>
       <div className={styles.shell}>
         <a className={styles.skipLink} href="#main">본문으로 건너뛰기</a>
         <TopBar user={user} onLogin={() => requestLogin()} />
@@ -68,6 +68,6 @@ export function AppLayout() {
         <BottomTab user={user} unreadCount={unreadCount} onLogin={() => requestLogin()} />
         <LoginModal open={prompt !== null} reason={prompt?.reason} onClose={() => setPrompt(null)} />
       </div>
-    </LoginPromptContext>
+    </LoginProvider>
   )
 }

@@ -1,4 +1,4 @@
-export type Provider = 'google' | 'kakao'
+export type Provider = 'google' | 'kakao' | 'naver'
 
 const RETURN_KEY = 'seomeoki.loginReturnTo'
 const LOGIN_STARTED_KEY = 'seomeoki.loginStarted'
