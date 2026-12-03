@@ -57,7 +57,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
   const sameTools = toolIds.length === profile.tools.length && profile.tools.every((t) => toolIds.includes(t.id))
   const sameTopics = topicIds.length === profile.topics.length && profile.topics.every((t) => topicIds.includes(t.id))
-  const dirty = (nickname !== profile.nickname || bio !== (profile.bio ?? '') || imageUrl !== profile.profileImageUrl || !sameTools || !sameTopics)
+  const dirty = uploading || nickname !== profile.nickname || bio !== (profile.bio ?? '') || imageUrl !== profile.profileImageUrl || !sameTools || !sameTopics
 
   // 저장하지 않은 입력이 있으면 화면 이동과 탭 닫기를 막는다
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
@@ -200,7 +200,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         open={blocker.state === 'blocked'}
         kind="destructive"
         title="수정한 내용을 버릴까요?"
-        body="저장하지 않고 나가면 바꾼 내용이 사라져요"
+        body={uploading ? '지금 나가면 올리는 중인 프로필 사진은 복구할 수 없어요. 다른 수정 내용도 사라져요' : '저장하지 않고 나가면 바꾼 내용이 사라져요'}
         cancelLabel="계속 수정"
         confirmLabel="버리고 나가기"
         onConfirm={() => blocker.proceed?.()}

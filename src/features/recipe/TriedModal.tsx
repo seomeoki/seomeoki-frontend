@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { ImageIcon, Plus, TriangleAlert, X } from 'lucide-react'
+import { useBeforeUnload, useBlocker } from 'react-router'
 import { ApiError, IMAGE_TYPES, uploadImage, type FieldError } from '../../shared/api'
 import { pasteImages } from '../../shared/lib/clipboard'
 import { Button, ConfirmModal, Modal, Radio, SecretConfirm, Select, Textarea } from '../../shared/ui'
@@ -36,8 +37,17 @@ export function TriedModal({ open, recipeTitle, initial, onClose, onSubmit }: Pr
     ? success !== initial.success || toolId !== initial.toolId || note !== (initial.note ?? '') || imageUrl !== initial.imageUrl
     : success !== null || toolId !== null || note.trim() !== '' || imageUrl !== null
 
+  const unsaved = open && !sending && (uploading || dirty)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => unsaved &&
+    (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search))
+  const showClose = confirmClose || blocker.state === 'blocked'
+
+  useBeforeUnload((event) => {
+    if (unsaved) event.preventDefault()
+  })
+
   function requestClose() {
-    if (dirty && !sending) setConfirmClose(true)
+    if (unsaved) setConfirmClose(true)
     else onClose()
   }
 
@@ -86,7 +96,7 @@ export function TriedModal({ open, recipeTitle, initial, onClose, onSubmit }: Pr
   return (
     <>
       <Modal
-        open={open && !confirmClose && secret === null}
+        open={open && !showClose && secret === null}
         onClose={requestClose}
         title={initial ? '써봤어요 고치기' : '써봤어요 남기기'}
         className={styles.modal}
@@ -160,18 +170,23 @@ export function TriedModal({ open, recipeTitle, initial, onClose, onSubmit }: Pr
         {errors.send && <p className={styles.error} role="alert"><TriangleAlert aria-hidden />{errors.send}</p>}
       </Modal>
       <ConfirmModal
-        open={confirmClose}
+        open={showClose}
         title="써봤어요 남기기를 그만둘까요?"
-        body="고른 내용과 적은 한마디가 사라져요"
+        body={uploading
+          ? '지금 그만두면 올리는 중인 이미지는 복구할 수 없어요. 입력한 후기도 저장되지 않아요.'
+          : '변경한 내용과 새로 넣은 이미지를 저장하지 않고 닫아요.'}
         cancelLabel="계속 쓰기"
         confirmLabel="그만두기"
         onConfirm={() => {
-          setConfirmClose(false)
+          blocker.proceed?.()
           onClose()
         }}
-        onCancel={() => setConfirmClose(false)}
+        onCancel={() => {
+          setConfirmClose(false)
+          blocker.reset?.()
+        }}
       />
-      <SecretConfirm findings={secret} onConfirm={() => submit(true)} onCancel={() => setSecret(null)} />
+      <SecretConfirm findings={showClose ? null : secret} onConfirm={() => submit(true)} onCancel={() => setSecret(null)} />
     </>
   )
 }
