@@ -26,9 +26,9 @@ def login(page):
 
 
 def check_screen(page, scenario):
-    if scenario in ("stage", "freshness"):
-        from recipe import freshness, stage
-        {"stage": stage, "freshness": freshness}[scenario](page, ORIGIN)
+    if scenario in ("stage", "freshness", "result-link"):
+        from recipe import freshness, result_link, stage
+        {"stage": stage, "freshness": freshness, "result-link": result_link}[scenario](page, ORIGIN)
     elif scenario == "upload":
         from upload import upload
         upload(page, ORIGIN)
@@ -39,7 +39,7 @@ def check_screen(page, scenario):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("scenario", choices=["smoke", "upload", "stage", "freshness", "home"])
+    parser.add_argument("scenario", choices=["smoke", "upload", "stage", "freshness", "home", "result-link"])
     scenario = parser.parse_args().scenario
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome")

@@ -14,7 +14,7 @@ on:
       scenario:
         description: 검증할 화면
         type: choice
-        options: [smoke, upload, stage, freshness, home]
+        options: [smoke, upload, stage, freshness, home, result-link]
         required: true
 
 permissions:
