@@ -1,0 +1,113 @@
+from base64 import b64decode, b64encode
+from urllib.parse import urljoin
+from uuid import uuid4
+
+from playwright.sync_api import expect
+
+
+def community_write(page, origin):
+    from members import login
+
+    api = origin + "/api/v1"
+    title = "커뮤니티 작성 검증 " + uuid4().hex[:8]
+    body = "게시판에 공유할 실험 결과입니다."
+    page.goto(origin + "/community?board=ai-dev")
+    page.get_by_role("main").get_by_role("link", name="글쓰기", exact=True).click()
+    page.wait_for_url(origin + "/community/write?board=ai-dev")
+    expect(page.get_by_role("radio", name="AI 개발", exact=False)).to_be_checked()
+    submit = page.get_by_role("button", name="게시", exact=True)
+    submit.click()
+    title_field = page.get_by_label("제목", exact=True)
+    body_field = page.get_by_label("본문", exact=True)
+    expect(title_field).to_be_focused()
+    title_field.fill(title)
+    body_field.fill(body)
+    page.get_by_role("button", name="뒤로 가기").click()
+    page.get_by_role("dialog").get_by_role("button", name="계속 쓰기").click()
+    expect(body_field).to_be_focused()
+    page.get_by_role("button", name="뒤로 가기").click()
+    page.get_by_role("dialog").get_by_role("button", name="나가기").click()
+    page.wait_for_url(origin + "/community?board=ai-dev")
+    page.get_by_role("main").get_by_role("link", name="글쓰기", exact=True).click()
+    page.get_by_role("dialog").get_by_role("button", name="이어서 쓰기").click()
+    expect(body_field).to_have_value(body)
+
+    file_input = page.locator("input[type=file]")
+    file_input.set_input_files({"name": "첨부.txt", "mimeType": "text/plain", "buffer": b"sample"})
+    page.get_by_role("button", name="첨부.txt 빼기").click()
+    png = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQaggAAAGiAOts7qhUAAAAAElFTkSuQmCC")
+    file_input.set_input_files({"name": "첨부.png", "mimeType": "image/png", "buffer": png})
+    expect(page.get_by_role("button", name="이미지 1 빼기")).to_be_visible()
+    page.get_by_role("tab", name="미리보기").click()
+    expect(page.get_by_role("heading", name=title)).to_be_visible()
+    expect(page.get_by_role("img", name="첨부 이미지 1")).to_be_visible()
+
+    # 첫 게시 응답만 실패시켜 같은 입력으로 실제 서버에 다시 저장한다
+    page.route(api + "/community/posts", lambda route: route.fulfill(
+        status=503, content_type="application/json", body='{"message":"저장할 수 없습니다"}'), times=1)
+    submit.click()
+    with page.expect_response(lambda r: r.url == api + "/community/posts" and r.request.method == "POST") as created:
+        page.get_by_role("button", name="다시 시도").click()
+    assert created.value.status == 201, created.value.status
+    post_id = created.value.json()["id"]
+    post_path = "/community/posts/" + str(post_id)
+    page.wait_for_url(origin + post_path)
+    expect(page.get_by_text("글을 게시했어요", exact=True)).to_be_visible()
+
+    page.goto(origin + post_path + "/edit")
+    page.reload()
+    expect(title_field).to_have_value(title)
+    expect(body_field).to_have_value(body)
+    expect(page.get_by_text("게시판은 바꿀 수 없어요")).to_be_visible()
+    expect(page.get_by_role("button", name="이미지 1 빼기")).to_be_visible()
+    body_field.fill(body + " 수정")
+    page.get_by_role("button", name="뒤로 가기").click()
+    page.get_by_role("dialog").get_by_role("button", name="계속 고치기").click()
+    expect(body_field).to_be_focused()
+    with page.expect_response(lambda r: r.url == api + "/posts/" + str(post_id) and r.request.method == "PATCH") as saved:
+        page.get_by_role("button", name="저장", exact=True).click()
+    assert saved.value.status == 200, saved.value.status
+    page.wait_for_url(origin + post_path)
+    page.goto(origin + post_path + "/edit")
+    page.reload()
+    expect(body_field).to_have_value(body + " 수정")
+    body_field.fill("버릴 변경")
+    page.get_by_role("button", name="뒤로 가기").click()
+    page.get_by_role("dialog").get_by_role("button", name="나가기").click()
+    page.wait_for_url(origin + post_path)
+    persisted = page.request.get(api + "/posts/" + str(post_id))
+    assert persisted.ok and persisted.json()["body"] == body + " 수정"
+    assert persisted.json()["board"] == "AI_DEV" and len(persisted.json()["imageUrls"]) == 1
+    photo = page.request.get(urljoin(origin, persisted.json()["imageUrls"][0]))
+    assert photo.ok
+    data_url = "data:" + photo.headers["content-type"].split(";")[0] + ";base64," + b64encode(photo.body()).decode()
+    pixels = page.evaluate("""async (url) => {
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        const canvas = document.createElement("canvas")
+        canvas.width = image.naturalWidth
+        canvas.height = image.naturalHeight
+        const context = canvas.getContext("2d")
+        context.drawImage(image, 0, 0)
+        return [canvas.width, canvas.height, ...context.getImageData(0, 0, 1, 1).data]
+    }""", data_url)
+    assert pixels == [1, 1, 26, 128, 80, 255], pixels
+
+    other = page.context.browser.new_context(viewport={"width": 390, "height": 844})
+    try:
+        visitor = other.new_page()
+        visitor.goto(origin + post_path + "/edit")
+        visitor.wait_for_url(origin + "/login")
+    finally:
+        other.close()
+    member = page.context.browser.new_context(viewport={"width": 390, "height": 844})
+    try:
+        reader = member.new_page()
+        login(reader)
+        reader.goto(origin + post_path + "/edit")
+        expect(reader.get_by_role("heading", name="이 글을 고칠 권한이 없어요")).to_be_visible()
+        expect(reader.get_by_role("button", name="저장", exact=True)).to_have_count(0)
+        assert reader.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    finally:
+        member.close()
