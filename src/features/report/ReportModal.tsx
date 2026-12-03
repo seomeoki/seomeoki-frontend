@@ -18,6 +18,8 @@ const failMessage: Record<string, string> = {
   REPORT_DUPLICATE: '이미 신고한 내용이에요. 운영자가 확인하고 있어요',
   REPORT_SELF: '내가 쓴 내용은 신고할 수 없어요',
   REPORT_TARGET_NOT_FOUND: '이미 지워졌거나 찾을 수 없는 내용이에요',
+  FORBIDDEN: '계정이 제한되어 지금은 신고할 수 없어요. 제한 사유는 알림에서 볼 수 있어요',
+  RATE_LIMITED: '짧은 시간에 신고를 너무 많이 보냈어요. 잠시 뒤 다시 신고해 주세요',
 }
 
 // 글, 댓글, 위키, 회원 신고. 사유는 꼭 고르고 기타는 설명을 적는다

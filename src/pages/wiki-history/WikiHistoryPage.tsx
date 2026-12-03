@@ -9,6 +9,8 @@ import { DiffView } from '../../features/wiki/DiffView'
 import { ApiError } from '../../shared/api'
 import { Avatar, Button, ConfirmModal, InfiniteList, Select, Tag, buttonClass, iconButtonClass, useToast } from '../../shared/ui'
 import NotFoundPage from '../not-found/NotFoundPage'
+import { ErrorScreen } from '../error/ErrorScreen'
+import { errorKind } from '../error/errorKind'
 import styles from './WikiHistoryPage.module.css'
 
 const stamp = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -20,7 +22,7 @@ export default function WikiHistoryPage() {
   if (doc.isPending) return <p className={styles.muted} role="status">수정 이력을 불러오는 중이에요</p>
   if (doc.isError) {
     if (doc.error instanceof ApiError && doc.error.status === 404) return <NotFoundPage />
-    return <LoadFailed onRetry={() => doc.refetch()} />
+    return <ErrorScreen kind={errorKind(doc.error)} onRetry={() => doc.refetch()} />
   }
   return <HistoryView doc={doc.data} />
 }

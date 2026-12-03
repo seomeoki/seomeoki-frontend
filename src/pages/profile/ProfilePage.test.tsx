@@ -29,6 +29,7 @@ function setup({ viewer = me as object | null, following = false } = {}) {
     if (path === '/notifications/unread-count') return Response.json({ count: 0 })
     if (path === '/users/없는사람') return Response.json({ code: 'USER_NOT_FOUND', message: '없음' }, { status: 404 })
     if (path.endsWith('/follow')) return new Response(null, { status: 204 })
+    if (path === '/reports') return Response.json({ id: 1 }, { status: 201 })
     if (/\/(posts|tried|followers|following|saves)$/.test(path)) return Response.json({ items: [], nextCursor: null })
     const match = path.match(/^\/users\/([^/]+)$/)
     if (match) return Response.json(profile(match[1], { following }))
@@ -77,6 +78,35 @@ describe('프로필', () => {
     await userEvent.click(await screen.findByRole('button', { name: '코드리뷰하는곰 팔로우' }))
     expect(await screen.findByRole('dialog', { name: '코드리뷰하는곰님을 팔로우하려면 로그인해 주세요' })).toBeInTheDocument()
     expect(calls).toEqual([])
+  })
+
+  it('남의 프로필의 더 보기에서 회원을 신고한다', async () => {
+    const calls = setup()
+    renderRoutes(routes, '/users/코드리뷰하는곰')
+    await userEvent.click(await screen.findByRole('button', { name: '코드리뷰하는곰님 더 보기' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: '신고하기' }))
+    await userEvent.click(await screen.findByLabelText('비방'))
+    await userEvent.click(screen.getByRole('button', { name: '신고하기' }))
+    await waitFor(() => expect(calls).toContain('POST /reports'))
+  })
+
+  it('다른 회원에게 돌아가면 작성 중이던 신고를 닫고 새 창의 입력을 비운다', async () => {
+    const calls = setup()
+    const { router } = renderRoutes(routes, '/users/첫회원')
+    await screen.findByRole('heading', { name: '첫회원' })
+    await router.navigate('/users/두번째회원')
+    await userEvent.click(await screen.findByRole('button', { name: '두번째회원님 더 보기' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: '신고하기' }))
+    await userEvent.click(await screen.findByLabelText('기타'))
+    await userEvent.type(screen.getByRole('textbox', { name: '설명' }), '두 번째 회원에 대한 설명')
+    await router.navigate(-1)
+    await screen.findByRole('heading', { name: '첫회원' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '첫회원님 더 보기' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: '신고하기' }))
+    expect(await screen.findByLabelText('기타')).not.toBeChecked()
+    expect(screen.getByRole('textbox', { name: '설명 (선택)' })).toHaveValue('')
+    expect(calls).not.toContain('POST /reports')
   })
 
   it('없는 사람은 찾을 수 없음 화면을 보여 준다', async () => {

@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ImageIcon, TriangleAlert } from 'lucide-react'
-import { Link, useBeforeUnload, useBlocker, useNavigate } from 'react-router'
+import { Link, useBeforeUnload, useBlocker, useNavigate, useSearchParams } from 'react-router'
 import { LoginRequired, LogoutButton, meQueryKey, useMe } from '../../features/auth'
 import { useTools, useTopics } from '../../features/topic/api'
 import { updateProfile, useProfile, type Profile } from '../../features/user'
+import { Withdraw } from '../../features/user/Withdraw'
 import { ApiError, IMAGE_TYPES, uploadImage } from '../../shared/api'
 import { pasteImages } from '../../shared/lib/clipboard'
 import { Avatar, Button, Chip, ConfirmModal, Input, Textarea, iconButtonClass, useToast } from '../../shared/ui'
@@ -19,6 +20,7 @@ const TOOLS_MAX = 20
 export default function SettingsPage() {
   const { data: me, isPending } = useMe()
   const profile = useProfile(me?.nickname ?? '')
+  const [params, setParams] = useSearchParams()
 
   if (isPending || (me && profile.isPending)) return <p className={styles.status} role="status">불러오는 중이에요</p>
   if (!me?.nickname) return <LoginRequired title="로그인한 뒤에 볼 수 있어요" description="프로필을 고치거나 로그아웃할 수 있는 곳이에요" />
@@ -30,6 +32,8 @@ export default function SettingsPage() {
       </div>
     )
   }
+  // 탈퇴는 설정 안의 흐름이라 주소의 쿼리로 연다
+  if (params.get('step') === 'withdraw') return <Withdraw key={me.id} userId={me.id} onCancel={() => setParams({})} />
   // 저장해 닉네임이 바뀌면 새 값으로 처음부터 그린다
   return <ProfileForm key={profile.data.nickname} profile={profile.data} />
 }
@@ -60,7 +64,8 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const dirty = uploading || nickname !== profile.nickname || bio !== (profile.bio ?? '') || imageUrl !== profile.profileImageUrl || !sameTools || !sameTopics
 
   // 저장하지 않은 입력이 있으면 화면 이동과 탭 닫기를 막는다
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current &&
+    (currentLocation.pathname !== nextLocation.pathname || new URLSearchParams(nextLocation.search).get('step') === 'withdraw'))
   useBeforeUnload((event) => {
     if (dirty && !leaving.current) event.preventDefault()
   })
@@ -194,6 +199,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       <section className={styles.account} aria-labelledby="account-title">
         <h2 id="account-title" className="text-headline">계정</h2>
         <LogoutButton onLeave={() => (leaving.current = true)} />
+        <Link to="/settings?step=withdraw" className={styles.withdraw}>탈퇴하기</Link>
       </section>
 
       <ConfirmModal
