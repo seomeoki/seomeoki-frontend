@@ -26,7 +26,21 @@
 }
 
 .topic {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
   text-decoration: none;
+}
+
+/* 작성자 이름은 보이는 크기를 두고 누르는 영역만 44로 넓힌다 */
+.authorRow a {
+  position: relative;
+}
+
+.authorRow a::after {
+  content: '';
+  position: absolute;
+  inset: -14px -4px;
 }
 
 .summary {
@@ -96,8 +110,10 @@
 }
 
 .solvedLink {
-  display: inline-block;
-  margin-top: var(--space-8);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  margin-top: var(--space-4);
   font: 600 13px/20px var(--font-sans);
   color: var(--color-text-brand);
 }

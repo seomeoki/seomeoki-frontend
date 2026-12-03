@@ -53,6 +53,7 @@
 }
 
 .name {
+  position: relative;
   font-weight: 600;
   color: var(--color-text-primary);
   text-decoration: none;
@@ -77,7 +78,15 @@
   font: 400 15px/24px var(--font-sans);
 }
 
+a.name::after,
+.mentionLink::after {
+  content: '';
+  position: absolute;
+  inset: -12px -4px;
+}
+
 .mentionLink {
+  position: relative;
   color: var(--color-text-brand);
   font-weight: 600;
   text-decoration: none;
