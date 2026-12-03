@@ -96,6 +96,12 @@
   background: var(--color-bg-muted);
 }
 
+.item:disabled {
+  cursor: default;
+  color: var(--color-text-disabled);
+  background: transparent;
+}
+
 .item svg {
   width: var(--size-icon-md);
   height: var(--size-icon-md);

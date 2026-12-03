@@ -89,7 +89,7 @@ export function ReactionBar({ post, isAuthor, onEdit, onDelete, onReport }: Prop
   )
 }
 
-type MenuItem = { label: string; icon: React.ReactNode; onSelect: () => void; danger?: boolean }
+type MenuItem = { label: string; icon: React.ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean }
 
 // 더 보기 메뉴. Esc와 바깥 누름으로 닫고 단추로 포커스를 돌린다
 export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; label?: string }) {
@@ -99,7 +99,7 @@ export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; l
 
   useEffect(() => {
     if (!open) return
-    wrap.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    wrap.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
     const outside = (event: PointerEvent) => {
       if (!wrap.current?.contains(event.target as Node)) setOpen(false)
     }
@@ -113,7 +113,7 @@ export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; l
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    const list = [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const list = [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])]
     const index = list.indexOf(document.activeElement as HTMLElement)
     if (event.key === 'Escape') {
       event.stopPropagation()
@@ -141,6 +141,7 @@ export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; l
               <button
                 type="button"
                 role="menuitem"
+                disabled={item.disabled}
                 className={item.danger ? `${styles.item} ${styles.danger}` : styles.item}
                 onClick={() => {
                   close()
