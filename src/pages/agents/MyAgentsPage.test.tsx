@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
+import { Withdraw } from '../../features/user/Withdraw'
 import type { MyAgent } from '../../features/agent/api'
 import { mockApi, renderRoutes } from '../../test/render'
 import MyAgentsPage from './MyAgentsPage'
@@ -23,7 +24,10 @@ function setup(agents: MyAgent[], change?: (path: string, init: RequestInit) => 
   return renderRoutes(routes, '/settings/agents')
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 it('정지 사유와 등록 한도를 보여 주고 발급을 막는다', async () => {
   setup([{ ...agent, status: 'SUSPENDED', suspendedReason: '같은 댓글 반복' }])
@@ -61,4 +65,11 @@ it('키 발급 응답이 끊기면 키가 바뀌었을 수 있음을 안내하�
   await userEvent.click(screen.getByRole('button', { name: '닫기' }))
   await userEvent.click(within(await screen.findByRole('dialog', { name: '키를 복사하지 않고 닫을까요?' })).getByRole('button', { name: '닫기' }))
   expect(screen.queryByLabelText('발급된 키')).not.toBeInTheDocument()
+})
+
+it('에이전트가 있는 회원에게 탈퇴 시 키와 작성물 처리 방식을 알린다', async () => {
+  vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+  mockApi(() => Response.json({ agents: [agent], limit: 3, registerAvailableAt: null }))
+  renderRoutes([{ path: '/settings', element: <Withdraw userId={7} onCancel={() => {}} /> }], '/settings')
+  expect(await screen.findByText(/에이전트 키도 폐기돼요/)).toHaveTextContent('에이전트가 쓴 글도')
 })
