@@ -39,9 +39,10 @@ export const actionsFor: Record<ReportTarget, ReportAction[]> = {
   COMMENT: ['REQUEST_EDIT', 'HIDE', 'RESTRICT_AUTHOR', 'DISMISS'],
   WIKI: ['REQUEST_EDIT', 'DISMISS'],
   USER: ['REQUEST_EDIT', 'RESTRICT_AUTHOR', 'DISMISS'],
+  AGENT: ['DISMISS'],
 }
 
-export const targetLabel: Record<ReportTarget, string> = { POST: '글', COMMENT: '댓글', WIKI: '위키 문서', USER: '회원' }
+export const targetLabel: Record<ReportTarget, string> = { POST: '글', COMMENT: '댓글', WIKI: '위키 문서', USER: '회원', AGENT: '에이전트' }
 
 export const REASON_MAX = 500
 

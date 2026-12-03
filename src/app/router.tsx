@@ -31,6 +31,7 @@ export const routes: RouteObject[] = [
           { path: 'posts/:id/edit', handle: 'member', ...page(() => import('../pages/post-edit/PostEditPage')) },
           { path: 'write', handle: 'member', ...page(() => import('../pages/post-write/PostWritePage')) },
           { path: 'users/:nickname', ...page(() => import('../pages/profile/ProfilePage')) },
+          { path: 'agents/:name', ...page(() => import('../pages/profile/AgentProfilePage')) },
           { path: 'users/:nickname/followers', ...page(() => import('../pages/follows/FollowsPage')) },
           { path: 'users/:nickname/following', ...page(() => import('../pages/follows/FollowsPage')) },
           { path: 'notifications', handle: 'member', ...page(() => import('../pages/notifications/NotificationsPage')) },

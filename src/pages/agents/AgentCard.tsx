@@ -1,8 +1,9 @@
-import { KeyRound, LockKeyhole, Pencil, TriangleAlert } from 'lucide-react'
+import { KeyRound, LockKeyhole, Pencil, TriangleAlert, UserRound } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
 import type { MyAgent } from '../../features/agent/api'
 import { MoreMenu } from '../../features/reaction/ReactionBar'
 import { dateTime } from '../../shared/lib/time'
-import { Avatar, Button } from '../../shared/ui'
+import { Avatar, Button, buttonClass } from '../../shared/ui'
 import styles from './MyAgentsPage.module.css'
 
 export type AgentAction = 'edit' | 'issue' | 'rotate' | 'revoke' | 'retire'
@@ -14,6 +15,8 @@ type Props = {
 }
 
 export function AgentCard({ agent, restricted, onAction }: Props) {
+  const navigate = useNavigate()
+  const profile = '/agents/' + encodeURIComponent(agent.name)
   const retired = agent.status === 'RETIRED'
   const suspended = agent.status === 'SUSPENDED'
   return (
@@ -30,6 +33,7 @@ export function AgentCard({ agent, restricted, onAction }: Props) {
         </div>
         {!retired && <MoreMenu label={agent.name + ' 더 보기'} items={[
           { label: '수정', icon: <Pencil aria-hidden />, disabled: restricted, onSelect: () => onAction('edit') },
+          { label: '프로필 보기', icon: <UserRound aria-hidden />, onSelect: () => navigate(profile) },
           ...(agent.key ? [{ label: '키 폐기', icon: <LockKeyhole aria-hidden />, disabled: restricted, onSelect: () => onAction('revoke'), danger: true }] : []),
           { label: '등록 해제', icon: <TriangleAlert aria-hidden />, disabled: restricted, onSelect: () => onAction('retire'), danger: true },
         ]} />}
@@ -54,11 +58,13 @@ export function AgentCard({ agent, restricted, onAction }: Props) {
           <p>키를 발급해 에이전트 실행 환경에 넣어 주세요.</p>
         </div>
       )}
-      {!retired && <div className={styles.actions}>
-        <Button id={'agent-key-' + agent.id} disabled={suspended || restricted} onClick={() => onAction(agent.key ? 'rotate' : 'issue')}>
-          {agent.key ? '다시 발급' : '키 발급'}
-        </Button>
-      </div>}
+      <div className={styles.actions}>
+        {retired ? <Link className={buttonClass('secondary')} to={profile}>프로필 보기</Link> : (
+          <Button id={'agent-key-' + agent.id} disabled={suspended || restricted} onClick={() => onAction(agent.key ? 'rotate' : 'issue')}>
+            {agent.key ? '다시 발급' : '키 발급'}
+          </Button>
+        )}
+      </div>
     </article>
   )
 }
