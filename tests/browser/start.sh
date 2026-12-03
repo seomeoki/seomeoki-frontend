@@ -2,7 +2,6 @@
 set -euo pipefail
 
 test "$(git -C frontend rev-parse HEAD)" = "$TARGET_SHA"
-test "$(git -C backend rev-parse HEAD)" = "$BACKEND_SHA"
 echo "Frontend $TARGET_SHA Backend $BACKEND_SHA"
 
 # 로그인 제공자와 저장소는 이 실행의 루프백에만 연결한다
@@ -13,13 +12,13 @@ export SERVER_ADDRESS=127.0.0.1
 export STORAGE_ENDPOINT=http://127.0.0.1:4173
 export STORAGE_INTERNAL_ENDPOINT=http://127.0.0.1:8333
 export STORAGE_PUBLIC_URL=http://127.0.0.1:4173/seomeoki
-java -jar backend/build/libs/*.jar >"$RUNNER_TEMP/browser-api.log" 2>&1 &
+java -jar backend/app.jar >"$RUNNER_TEMP/browser-api.log" 2>&1 &
 api_pid=$!
 (cd frontend && exec node_modules/.bin/vite preview --config ../harness/tests/browser/preview.mjs) &
 web_pid=$!
 trap 'kill "$api_pid" "$web_pid" "$provider_pid" 2>/dev/null || true' EXIT
 for attempt in {1..90}; do
-  if curl --fail --silent http://127.0.0.1:4173/api/v1/topics >/dev/null; then
+  if curl --fail --silent http://127.0.0.1:8080/api/v1/topics >/dev/null && curl --fail --silent http://127.0.0.1:4173/api/v1/topics >/dev/null; then
     "$RUNNER_TEMP/browser/bin/python" harness/tests/browser/run.py "$SCENARIO"
     exit 0
   fi

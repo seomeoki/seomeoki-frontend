@@ -20,6 +20,9 @@ on:
 permissions:
   contents: read
 
+env:
+  BACKEND_SHA: 789248c8614e968be51f6236457b520d174d9b94
+
 concurrency:
   group: browser-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -35,6 +38,28 @@ jobs:
           persist-credentials: false
       - id: select
         run: python3 tests/browser/targets.py
+      - uses: actions/checkout@v4
+        with:
+          repository: seomeoki/seomeoki-backend
+          ref: ${{ env.BACKEND_SHA }}
+          path: backend
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 공통 백엔드 빌드
+        working-directory: backend
+        run: |
+          test "$(git rev-parse HEAD)" = "$BACKEND_SHA"
+          ./gradlew bootJar
+          cp build/libs/*.jar "$RUNNER_TEMP/app.jar"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-backend
+          path: ${{ runner.temp }}/app.jar
+          retention-days: 1
 
   browser:
     needs: targets
@@ -44,8 +69,6 @@ jobs:
     name: Chrome ${{ matrix.scenario }} ${{ matrix.sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      BACKEND_SHA: 789248c8614e968be51f6236457b520d174d9b94
     services:
       postgres:
         image: postgres:17
@@ -66,12 +89,10 @@ jobs:
           ref: ${{ matrix.sha }}
           path: frontend
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
         with:
-          repository: seomeoki/seomeoki-backend
-          ref: ${{ env.BACKEND_SHA }}
+          name: browser-backend
           path: backend
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: frontend/.nvmrc
@@ -81,11 +102,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: 두 저장소 빌드
+      - name: 검증할 프론트엔드 빌드
+        working-directory: frontend
         run: |
-          (cd frontend && npm ci && npm run build)
-          (cd backend && ./gradlew bootJar)
+          npm ci
+          npm run build
       - name: 브라우저 환경 준비
         run: |
           python3 -m venv "$RUNNER_TEMP/browser"
