@@ -1,0 +1,130 @@
+name: 출시 화면 브라우저 검증
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - .github/workflows/browser.yml
+      - tests/browser/**
+  workflow_dispatch:
+    inputs:
+      frontend_sha:
+        description: 검증할 프론트엔드 커밋 40자리
+        required: true
+      scenario:
+        description: 검증할 화면
+        type: choice
+        options: [smoke, upload, stage, freshness, home, result-link]
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  BACKEND_SHA: 789248c8614e968be51f6236457b520d174d9b94
+
+concurrency:
+  group: browser-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: select
+        run: python3 tests/browser/targets.py
+      - uses: actions/checkout@v4
+        with:
+          repository: seomeoki/seomeoki-backend
+          ref: ${{ env.BACKEND_SHA }}
+          path: backend
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 공통 백엔드 빌드
+        working-directory: backend
+        run: |
+          test "$(git rev-parse HEAD)" = "$BACKEND_SHA"
+          ./gradlew bootJar
+          cp build/libs/*.jar "$RUNNER_TEMP/app.jar"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-backend
+          path: ${{ runner.temp }}/app.jar
+          retention-days: 1
+
+  browser:
+    needs: targets
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    name: Chrome ${{ matrix.scenario }} ${{ matrix.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: seomeoki
+          POSTGRES_USER: seomeoki
+          POSTGRES_PASSWORD: seomeoki
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          path: frontend
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: browser-backend
+          path: backend
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: 검증할 프론트엔드 빌드
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: 브라우저 환경 준비
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install playwright==1.60.0
+          google-chrome --version
+      - name: 임시 이미지 저장소 준비
+        if: matrix.scenario == 'upload'
+        env:
+          AWS_ACCESS_KEY_ID: local
+          AWS_SECRET_ACCESS_KEY: local
+          AWS_DEFAULT_REGION: us-east-1
+        run: |
+          docker run -d --name files -p 127.0.0.1:8333:8333 chrislusf/seaweedfs:3.97 server -dir=/data -s3 -s3.port=8333
+          timeout 90 bash -c 'until aws --endpoint-url http://127.0.0.1:8333 s3api list-buckets >/dev/null 2>&1; do sleep 2; done'
+          aws --endpoint-url http://127.0.0.1:8333 s3api create-bucket --bucket seomeoki
+      - name: 격리 서버에서 화면 검증
+        env:
+          TARGET_SHA: ${{ matrix.sha }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          bash harness/tests/browser/start.sh
