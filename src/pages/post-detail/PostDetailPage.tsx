@@ -15,7 +15,8 @@ import { AuthorLine, FollowButton, useProfile } from '../../features/user'
 import { usePostWiki, wikiPath } from '../../features/wiki/api'
 import { ApiError } from '../../shared/api'
 import { timeAgo } from '../../shared/lib/time'
-import { Markdown } from '../../shared/markdown/Markdown'
+import { PostBody } from '../../features/post/PostBody'
+import { questionParts } from '../../features/post/question'
 import { Button, ConfirmModal, Tag, buttonClass, useToast } from '../../shared/ui'
 import NotFoundPage from '../not-found/NotFoundPage'
 import styles from './PostDetailPage.module.css'
@@ -144,7 +145,7 @@ function PostView({ post }: { post: PostDetail }) {
       ) : (
         <>
           {post.type === 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
-          {post.body && <Markdown confirmLinks={post.authorNewMember}>{post.body}</Markdown>}
+          <PostBody {...questionParts(post.body, question ? post.questionAttemptsOffset : null)} confirmLinks={post.authorNewMember} />
           {post.type !== 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
           {post.usedRecipe && <UsedRecipe recipe={post.usedRecipe} />}
         </>
