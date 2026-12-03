@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ClipboardEventHandler, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ClipboardEventHandler, type ReactNode, type RefObject } from 'react'
 import { Link2, TriangleAlert } from 'lucide-react'
 import { Button } from './Button'
 import styles from './Modal.module.css'
@@ -14,10 +14,11 @@ type ModalProps = {
   // 아래쪽 단추 줄. 처음 포커스를 받을 요소에 data-autofocus를 둔다
   actions?: ReactNode
   onPaste?: ClipboardEventHandler<HTMLDialogElement>
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 // 브라우저 dialog의 모달 모드로 바깥을 막고 Esc로 닫는다. 닫히면 열기 전 포커스로 돌아간다
-export function Modal({ open, onClose, title, icon, className, children, actions, onPaste, closeOnBackdrop = false }: ModalProps) {
+export function Modal({ open, onClose, title, icon, className, children, actions, onPaste, returnFocusRef, closeOnBackdrop = false }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const backdropPressed = useRef(false)
   const titleId = useId()
@@ -26,13 +27,15 @@ export function Modal({ open, onClose, title, icon, className, children, actions
     const dialog = ref.current
     if (!dialog || !open) return
     const opener = document.activeElement as HTMLElement | null
+    const restore = returnFocusRef?.current
     dialog.showModal()
     dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     return () => {
       dialog.close()
-      opener?.focus()
+      if (restore?.isConnected) restore.focus({ preventScroll: true })
+      else opener?.focus()
     }
-  }, [open])
+  }, [open, returnFocusRef])
 
   return (
     <dialog
@@ -86,6 +89,7 @@ type ConfirmModalProps = {
   cancelLabel?: string
   loading?: boolean
   cancelDisabled?: boolean
+  returnFocusRef?: RefObject<HTMLElement | null>
   onConfirm: () => void
   onCancel: () => void
 }
@@ -97,11 +101,12 @@ const kindIcon: Record<ConfirmKind, ReactNode> = {
 }
 
 // 되돌리기 어려운 행동 전에 묻는다. 처음 포커스는 취소 단추에 둔다
-export function ConfirmModal({ open, kind = 'default', title, body, address, confirmLabel, cancelLabel = '취소', loading, cancelDisabled = false, onConfirm, onCancel }: ConfirmModalProps) {
+export function ConfirmModal({ open, kind = 'default', title, body, address, confirmLabel, cancelLabel = '취소', loading, cancelDisabled = false, onConfirm, onCancel, returnFocusRef }: ConfirmModalProps) {
   return (
     <Modal
       open={open}
       onClose={() => { if (!cancelDisabled) onCancel() }}
+      returnFocusRef={returnFocusRef}
       title={title}
       icon={kindIcon[kind]}
       className={styles[kind]}

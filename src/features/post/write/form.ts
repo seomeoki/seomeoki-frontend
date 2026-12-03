@@ -170,6 +170,10 @@ export function findSecrets(form: PostForm) {
     fields.push(['summary', r.summary], ['prerequisites', r.prerequisites], ['prompt', r.prompt], ['resultText', r.resultText], ['troubleshooting', r.troubleshooting])
     r.steps.forEach((s) => fields.push(['steps', s]))
   }
+  return findFieldSecrets(fields)
+}
+
+export function findFieldSecrets(fields: [string, string][]) {
   return fields.flatMap(([field, text]) => {
     const line = text.split('\n').findIndex((l) => SECRET.test(l))
     return line < 0 ? [] : [{ field, message: `${line + 1}번째 줄에 인증 키처럼 보이는 값이 있어요` }]
