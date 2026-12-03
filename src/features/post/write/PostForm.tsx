@@ -61,7 +61,8 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
   const t = form.type
   const r = form.recipe
   const devTopic = topics.find((x) => x.id === form.topicId)?.slug === 'development'
-  const dirty = editing ? JSON.stringify(form) !== JSON.stringify(initial) : touched
+  const images = usePostImages(form.imageUrls, (imageUrls) => set({ imageUrls }))
+  const dirty = images.uploading || (editing ? JSON.stringify(form) !== JSON.stringify(initial) : touched)
 
   const persist = useCallback(() => {
     if (editing || leaving.current) return true
@@ -93,7 +94,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current &&
     (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search))
   useBeforeUnload((event) => {
-    if (dirty && !leaving.current && (editing || !persist())) event.preventDefault()
+    if (dirty && !leaving.current && (editing || !persist() || images.uploading)) event.preventDefault()
   })
 
   function leave() {
@@ -113,7 +114,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
     requestAnimationFrame(() => lastInput.current?.focus({ preventScroll: true }))
   }
 
-  const set = (patch: Partial<Form>) => {
+  function set(patch: Partial<Form>) {
     setTouched(true)
     setForm((f) => ({ ...f, ...patch }))
     setErrors((e) => {
@@ -126,7 +127,6 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
       return next
     })
   }
-  const images = usePostImages(form.imageUrls, (imageUrls) => set({ imageUrls }))
 
   const setRecipe = (patch: Partial<RecipeFields>) => {
     setTouched(true)
@@ -364,7 +364,10 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
         open={backRequested || blocker.state === 'blocked'}
         kind="destructive"
         title={editing ? '고친 내용을 버릴까요?' : '쓰던 글을 두고 나갈까요?'}
-        body={editing ? '저장하지 않고 나가면 고친 내용이 사라져요' : discardRequested ? '임시 저장하지 못했어요. 지금 나가면 마지막 입력을 복원할 수 없어요.' : '나갈 때까지 쓴 내용은 이 기기에 임시 저장해요. 다시 글쓰기에서 이어서 쓸 수 있어요.'}
+        body={<>
+          {editing ? '저장하지 않고 나가면 고친 내용이 사라져요' : discardRequested ? '임시 저장하지 못했어요. 지금 나가면 마지막 입력을 복원할 수 없어요.' : '나갈 때까지 쓴 내용은 이 기기에 임시 저장해요. 다시 글쓰기에서 이어서 쓸 수 있어요.'}
+          {images.uploading && ' 지금 나가면 올리는 중인 이미지는 복원할 수 없어요.'}
+        </>}
         cancelLabel={editing ? '계속 고치기' : '계속 쓰기'}
         confirmLabel={discardRequested ? '저장하지 않고 나가기' : '나가기'}
         onConfirm={leave}
