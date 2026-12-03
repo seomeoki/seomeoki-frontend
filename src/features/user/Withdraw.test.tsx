@@ -4,12 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
 import { mockApi, renderRoutes, unauthorized } from '../../test/render'
 import SettingsPage from '../../pages/settings/SettingsPage'
+import WithdrawnPage from '../../pages/withdrawn/WithdrawnPage'
 
 const me = { id: 1, nickname: '하루', bio: null, profileImageUrl: null, role: 'MEMBER', status: 'ACTIVE', onboarded: true }
 const profile = { ...me, topics: [], tools: [], createdAt: '', followerCount: 0, followingCount: 0, following: false }
 const routes = [{ element: <AppLayout />, children: [
   { path: '/settings', element: <SettingsPage /> },
   { path: '/', element: <h1>홈 화면</h1> },
+  { path: '/withdrawn', element: <WithdrawnPage /> },
 ] }]
 
 function setup(result: () => Response | Promise<Response> = () => new Response(null, { status: 204 }), sessionEndsOnFailure = false) {
@@ -49,10 +51,11 @@ describe('탈퇴', () => {
     await router.navigate('/')
     expect(router.state.location.pathname).toBe('/settings')
     finish(new Response(null, { status: 204 }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/withdrawn'))
+    expect(await screen.findByText(/쓴 글은 익명으로 남았어요/)).toBeInTheDocument()
   })
 
-  it('설정에서 들어가 글 처리와 위키 안내 확인을 받고 한 번 더 물은 뒤 방문자로 홈에 간다', async () => {
+  it('설정에서 들어가 글 처리와 위키 안내 확인을 받고 한 번 더 물은 뒤 탈퇴 완료 화면으로 간다', async () => {
     const sent = setup()
     const { router } = renderRoutes(routes, '/settings')
     await userEvent.click(await screen.findByRole('link', { name: '탈퇴하기' }))
@@ -66,7 +69,9 @@ describe('탈퇴', () => {
     await userEvent.click(screen.getByRole('button', { name: '탈퇴 계속하기' }))
     expect(await screen.findByText(/작성한 글은 삭제되고/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '탈퇴하기' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/withdrawn'))
+    expect(await screen.findByRole('heading', { name: '탈퇴가 끝났어요' })).toBeInTheDocument()
+    expect(screen.getByText(/쓴 글은 삭제했어요/)).toBeInTheDocument()
     expect(sent).toEqual([{ postHandling: 'DELETE' }])
   })
 
