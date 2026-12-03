@@ -62,12 +62,11 @@ export default function OnboardingPage() {
     finish()
   }
 
-  // 관심 주제는 서버에서 하나 이상 필요하다. 고르지 않으면 모든 주제를 관심 주제로 둔다
   async function save(next: 'people' | 'home') {
     setSaving(true)
     setSaveError(undefined)
     try {
-      await saveOnboarding({ nickname, topicIds: topicIds.length ? topicIds : (topics.data ?? []).map((t) => t.id), toolIds })
+      await saveOnboarding({ nickname, topicIds, toolIds })
       await queryClient.invalidateQueries({ queryKey: meQueryKey })
       if (next === 'home') finish()
       else setStep('people')
