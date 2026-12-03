@@ -70,9 +70,17 @@ def upload(page, origin):
     assert save_profile()["profileImageUrl"] == next_url
     page.wait_for_url("**/users/*")
     page.reload()
-    expect(page.get_by_role("main").locator("img").first).to_have_attribute("src", next_url)
-    response = page.request.get(next_url)
-    assert response.ok and response.body() == png
+    avatar = page.get_by_role("main").locator("img").first
+    expect(avatar).to_have_attribute("src", next_url)
+    decoded = avatar.evaluate("""async image => {
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        const pixel = context.getImageData(0, 0, 1, 1).data;
+        return [image.naturalWidth, image.naturalHeight, ...pixel];
+    }""")
+    assert decoded == [1, 1, 26, 128, 80, 255], decoded
 
     # 일반 업로드 실패는 서명 요청 하나에만 오류를 주입한다
     page.goto(origin + "/settings")

@@ -29,16 +29,26 @@ def needs_community(scenario):
 def main():
     with open(os.environ["GITHUB_EVENT_PATH"]) as stream:
         event = json.load(stream)
+    backend_sha = ""
     if "pull_request" in event:
         pr = event["pull_request"]
         targets = [("smoke", pr["head"]["sha"])]
         for line in (pr["body"] or "").splitlines():
-            if line.strip().startswith("browser-check "):
-                _, scenario, sha = line.strip().split()
+            line = line.strip()
+            if line.startswith("browser-check "):
+                _, scenario, sha = line.split()
                 targets.append((scenario, sha))
+            elif line.startswith("browser-backend "):
+                if backend_sha:
+                    raise ValueError("백엔드 커밋은 한 개만 지정하세요")
+                _, backend_sha = line.split()
     else:
         inputs = event["inputs"]
         targets = [(inputs["scenario"], inputs["frontend_sha"])]
+        backend_sha = inputs.get("backend_sha")
+    backend_sha = backend_sha or os.environ["DEFAULT_BACKEND_SHA"]
+    if not re.fullmatch("[a-f0-9]{40}", backend_sha):
+        raise ValueError("백엔드 커밋은 40자리로 지정하세요")
     if len(targets) > len(SCREENS) or len(set(targets)) != len(targets):
         raise ValueError("중복된 조합이나 너무 많은 검증 요청이 있습니다")
     entries = []
@@ -47,6 +57,7 @@ def main():
             raise ValueError("시나리오 이름과 40자리 커밋을 확인하세요")
         entries.append({"scenario": scenario, "sha": sha, "community": needs_community(scenario)})
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        print("backend_sha=" + backend_sha, file=output)
         print("matrix=" + json.dumps({"include": entries}), file=output)
 
 

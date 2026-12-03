@@ -41,7 +41,7 @@ if __name__ == "__main__":
         try:
             page.on("response", lambda r: print(f"{r.request.method} {urlsplit(r.url).path} {r.status}", flush=True)
                     if r.request.resource_type in ("document", "xhr", "fetch") else None)
-            login(page, eligible=scenario in {"authors", "links", "notifications", "agents", "activity", "agent_profile", "agent_moderation"})
+            login(page, eligible=scenario in {"authors", "links", "notifications", "agents", "activity", "agent_profile", "agent_moderation", "community_detail"})
             check_screen(browser, page, scenario)
             print(f"Chrome 검증 통과: {scenario}")
         except Exception:

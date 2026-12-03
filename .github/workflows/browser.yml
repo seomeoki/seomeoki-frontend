@@ -11,6 +11,9 @@ on:
       frontend_sha:
         description: 검증할 프론트엔드 커밋 40자리
         required: true
+      backend_sha:
+        description: 검증할 백엔드 커밋 40자리
+        required: false
       scenario:
         description: 검증할 화면
         type: choice
@@ -19,9 +22,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  BACKEND_SHA: 3aa268547af8ca5a11c64980f833deeec53e90a9
 
 concurrency:
   group: browser-${{ github.event.pull_request.number || github.run_id }}
@@ -32,16 +32,19 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
+      backend_sha: ${{ steps.select.outputs.backend_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - id: select
+        env:
+          DEFAULT_BACKEND_SHA: de8ee1f7664011286dc15165dc6aca9dbefa5bef
         run: python3 tests/browser/targets.py
       - uses: actions/checkout@v4
         with:
           repository: seomeoki/seomeoki-backend
-          ref: ${{ env.BACKEND_SHA }}
+          ref: ${{ steps.select.outputs.backend_sha }}
           path: backend
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -50,6 +53,8 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
       - name: 공통 백엔드 빌드
+        env:
+          BACKEND_SHA: ${{ steps.select.outputs.backend_sha }}
         working-directory: backend
         run: |
           test "$(git rev-parse HEAD)" = "$BACKEND_SHA"
@@ -128,6 +133,7 @@ jobs:
       - name: 격리 서버에서 화면 검증
         env:
           TARGET_SHA: ${{ matrix.sha }}
+          BACKEND_SHA: ${{ needs.targets.outputs.backend_sha }}
           SCENARIO: ${{ matrix.scenario }}
           APP_COMMUNITY_ENABLED: ${{ matrix.community && 'true' || 'false' }}
         run: |
