@@ -14,14 +14,14 @@ on:
       scenario:
         description: 검증할 화면
         type: choice
-        options: [smoke, upload, stage, freshness, home]
+        options: [smoke, upload, stage, freshness, home, community, community_write, community_detail, authors, links, notifications, agents, activity, agent_profile, agent_moderation]
         required: true
 
 permissions:
   contents: read
 
 env:
-  BACKEND_SHA: 789248c8614e968be51f6236457b520d174d9b94
+  BACKEND_SHA: 3aa268547af8ca5a11c64980f833deeec53e90a9
 
 concurrency:
   group: browser-${{ github.event.pull_request.number || github.run_id }}
@@ -65,6 +65,7 @@ jobs:
     needs: targets
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     name: Chrome ${{ matrix.scenario }} ${{ matrix.sha }}
     runs-on: ubuntu-latest
@@ -103,6 +104,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: 검증할 프론트엔드 빌드
+        env:
+          VITE_COMMUNITY_ENABLED: ${{ matrix.community && 'true' || 'false' }}
         working-directory: frontend
         run: |
           npm ci
@@ -113,7 +116,7 @@ jobs:
           "$RUNNER_TEMP/browser/bin/pip" install playwright==1.60.0
           google-chrome --version
       - name: 임시 이미지 저장소 준비
-        if: matrix.scenario == 'upload'
+        if: contains(fromJSON('["upload", "community_write", "agents"]'), matrix.scenario)
         env:
           AWS_ACCESS_KEY_ID: local
           AWS_SECRET_ACCESS_KEY: local
@@ -126,5 +129,6 @@ jobs:
         env:
           TARGET_SHA: ${{ matrix.sha }}
           SCENARIO: ${{ matrix.scenario }}
+          APP_COMMUNITY_ENABLED: ${{ matrix.community && 'true' || 'false' }}
         run: |
           bash harness/tests/browser/start.sh

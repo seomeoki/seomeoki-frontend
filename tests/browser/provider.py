@@ -2,6 +2,7 @@
 
 import json
 import secrets
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -31,25 +32,39 @@ class Provider(BaseHTTPRequestHandler):
             if fields.get("redirect_uri") != [CALLBACK] or not fields.get("state"):
                 return self.send_error(400)
             code = secrets.token_urlsafe(20)
-            self.server.codes[code] = fields["state"][0]
+            cookies = SimpleCookie(self.headers.get("Cookie", ""))
+            identity = cookies.get("browser_identity")
+            member = identity.value if identity and identity.value in self.server.members else secrets.token_hex(16)
+            self.server.members.add(member)
+            self.server.codes[code] = (fields["state"][0], member)
             self.send_response(302)
+            self.send_header("Set-Cookie", f"browser_identity={member}; Path=/authorize; HttpOnly; SameSite=Lax")
             self.send_header("Location", CALLBACK + "?" + urlencode({"code": code, "state": fields["state"][0]}))
             self.end_headers()
-        elif url.path == "/me" and self.headers.get("Authorization") == "Bearer " + self.server.token:
-            self.json({"resultcode": "00", "response": {"id": "browser-member", "nickname": "검증회원"}})
+        elif url.path == "/me":
+            member = self.server.tokens.get(self.headers.get("Authorization", ""))
+            if not member:
+                return self.send_error(401)
+            self.json({"resultcode": "00", "response": {"id": member, "nickname": "검증회원"}})
         else:
             self.send_error(404)
 
     def do_POST(self):
         fields = parse_qs(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
         code = fields.get("code", [""])[0]
-        if self.path != "/token" or code not in self.server.codes or fields.get("state") != [self.server.codes.pop(code)]:
+        if self.path != "/token" or code not in self.server.codes:
             return self.send_error(400)
-        self.json({"access_token": self.server.token, "token_type": "bearer", "expires_in": 600})
+        state, member = self.server.codes.pop(code)
+        if fields.get("state") != [state]:
+            return self.send_error(400)
+        token = secrets.token_urlsafe(32)
+        self.server.tokens["Bearer " + token] = member
+        self.json({"access_token": token, "token_type": "bearer", "expires_in": 600})
 
 
 if __name__ == "__main__":
     with HTTPServer(("127.0.0.1", 8090), Provider) as server:
         server.codes = {}
-        server.token = secrets.token_urlsafe(32)
+        server.tokens = {}
+        server.members = set()
         server.serve_forever()
