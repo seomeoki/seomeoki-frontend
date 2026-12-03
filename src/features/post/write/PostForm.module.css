@@ -79,8 +79,22 @@
   background: var(--color-bg-warning-subtle);
 }
 
+.verificationNote {
+  display: flex;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  font: 400 15px/24px var(--font-sans);
+}
+
+.verificationNote p + p {
+  margin-top: var(--space-4);
+}
+
 .failBanner > svg,
-.noticeBanner > svg {
+.noticeBanner > svg,
+.verificationNote > svg {
   flex: none;
   width: var(--size-icon-md);
   height: var(--size-icon-md);

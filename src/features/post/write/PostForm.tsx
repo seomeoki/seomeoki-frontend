@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Check, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Bell, Check, TriangleAlert } from 'lucide-react'
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
 import { ApiError, type FieldError as ServerFieldError } from '../../../shared/api'
 import { PostBody } from '../PostBody'
@@ -267,6 +267,15 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
         <div id="panel-write" role="tabpanel" aria-labelledby="tab-write" className={styles.fields} tabIndex={-1} onPaste={(event) => {
           if (!sending) pasteImages(event, images.choose)
         }}>
+          {editing && t === 'RECIPE' && (
+            <div className={styles.verificationNote} role="note">
+              <Bell aria-hidden />
+              <div>
+                <p className="text-body-2-strong">고쳐도 확인 날짜는 그대로예요</p>
+                <p>레시피를 다시 실행해 봤다면 상세 화면에서 ‘지금도 되는지 확인했어요’를 눌러 주세요.</p>
+              </div>
+            </div>
+          )}
           <Input
             id="title"
             label={required ? '제목' : '제목 (선택)'}
