@@ -46,6 +46,7 @@ export const routes: RouteObject[] = [
           { path: 'settings', handle: 'member', ...page(() => import('../pages/settings/SettingsPage')) },
           ...(communityEnabled() ? [{ path: 'settings/agents', handle: 'member', ...page(() => import('../pages/agents/MyAgentsPage')) }] : []),
           { path: 'admin', handle: 'member', ...page(() => import('../pages/admin/AdminPage')) },
+          { path: 'admin/agents', handle: 'member', ...page(() => import('../pages/admin/AdminPage')) },
           { path: 'withdrawn', ...page(() => import('../pages/withdrawn/WithdrawnPage')) },
           { path: 'guide/:doc', ...page(() => import('../pages/guide/GuidePage')) },
           ...(import.meta.env.DEV ? [{ path: 'dev/ui', ...page(() => import('../pages/ui-preview/UiPreviewPage')) }] : []),

@@ -9,6 +9,7 @@ export function describe(n: Notification): { text: string; to: string | null; po
 
 // 댓글이 달린 글이나 위키 문서. 댓글 대상이면 그 댓글 위치까지 간다
 function targetPath(n: Notification) {
+  if (n.targetType === 'AGENT') return '/settings/agents'
   const page = n.postId ? `/posts/${n.postId}` : n.wikiSlug ? `/wiki/${encodeURIComponent(n.wikiSlug)}` : null
   if (n.targetType === 'COMMENT') return page && `${page}#comment-${n.targetId}`
   if (n.targetType === 'POST') return `/posts/${n.targetId}`
