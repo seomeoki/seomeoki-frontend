@@ -6,7 +6,7 @@ import re
 def main():
     with open(os.environ["GITHUB_EVENT_PATH"]) as stream:
         event = json.load(stream)
-    allowed = {"smoke", "upload", "stage", "freshness", "home"}
+    allowed = {"smoke", "upload", "stage", "freshness", "home", "result-link"}
     if "pull_request" in event:
         pr = event["pull_request"]
         targets = [("smoke", pr["head"]["sha"])]
