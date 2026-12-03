@@ -18,6 +18,8 @@ const typeHelp: Record<PostType, string> = {
 }
 
 const typeName: Record<PostType, string> = { STORY: '이야기', TIP: '팁', RECIPE: '레시피', QUESTION: '질문', RESULT: '결과물' }
+// 받침이 있으면 이에요, 없으면 예요
+const draftNoun: Record<PostType, string> = { STORY: '이야기예요', TIP: '팁이에요', RECIPE: '레시피예요', QUESTION: '질문이에요', RESULT: '결과물이에요' }
 const when = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export default function PostWritePage() {
@@ -86,7 +88,7 @@ function Writer({ me }: { me: Me }) {
           <Bell aria-hidden />
           <div>
             <p className="text-body-2-strong">임시 저장한 글이 있어요</p>
-            <p>{when.format(new Date(draft.savedAt))}에 쓰던 {typeName[draft.form.type]}예요. 이어서 쓰거나 지울 수 있어요.</p>
+            <p>{when.format(new Date(draft.savedAt))}에 쓰던 {draftNoun[draft.form.type]}. 이어서 쓰거나 지울 수 있어요.</p>
             <div className={styles.draftActions}>
               <Button variant="ghost" onClick={() => setStarted({ form: draft.form, savedAt: draft.savedAt })}>이어서 쓰기</Button>
               <Button variant="ghost" onClick={() => {
