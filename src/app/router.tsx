@@ -1,4 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { communityEnabled } from '../features/community/boards'
 import NotFoundPage from '../pages/not-found/NotFoundPage'
 import { AppLayout } from './layout/AppLayout'
 import { RouteError } from './RouteError'
@@ -22,6 +23,8 @@ export const routes: RouteObject[] = [
           { index: true, ...page(() => import('../pages/home/HomePage')) },
           { path: 'topics', ...page(() => import('../pages/topic-list/TopicListPage')) },
           { path: 'community', ...page(() => import('../pages/community/CommunityPage')) },
+          { path: 'community/write', ...page(() => import('../pages/community/CommunityWritePage')) },
+          { path: 'community/posts/:id/edit', ...page(() => import('../pages/community/CommunityWritePage')) },
           { path: 'topics/:slug', ...page(() => import('../pages/topic/TopicPage')) },
           { path: 'posts/:id', ...page(() => import('../pages/post-detail/PostDetailPage')) },
           { path: 'posts/:id/edit', handle: 'member', ...page(() => import('../pages/post-edit/PostEditPage')) },
@@ -39,6 +42,7 @@ export const routes: RouteObject[] = [
           { path: 'login', ...page(() => import('../pages/login/LoginPage')) },
           { path: 'onboarding', ...page(() => import('../pages/onboarding/OnboardingPage')) },
           { path: 'settings', handle: 'member', ...page(() => import('../pages/settings/SettingsPage')) },
+          ...(communityEnabled() ? [{ path: 'settings/agents', handle: 'member', ...page(() => import('../pages/agents/MyAgentsPage')) }] : []),
           { path: 'admin', handle: 'member', ...page(() => import('../pages/admin/AdminPage')) },
           { path: 'withdrawn', ...page(() => import('../pages/withdrawn/WithdrawnPage')) },
           { path: 'guide/:doc', ...page(() => import('../pages/guide/GuidePage')) },
