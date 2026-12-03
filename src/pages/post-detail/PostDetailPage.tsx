@@ -166,7 +166,7 @@ function PostView({ post }: { post: PostDetail }) {
       {removed ? (
         <p className={styles.muted}>소유자가 글 내용을 지웠어요</p>
       ) : recipe ? (
-        <RecipeView postId={post.id} recipe={recipe} imageUrls={post.imageUrls} loggedIn={Boolean(me)} />
+        <RecipeView postId={post.id} recipe={recipe} imageUrls={post.imageUrls} loggedIn={Boolean(me)} confirmLinks={post.authorNewMember} />
       ) : (
         <>
           {post.type === 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
