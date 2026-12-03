@@ -1,3 +1,4 @@
+import { authorView } from '../user/author'
 import type { Notification } from './api'
 
 // 알림 종류마다 문장과 이동할 곳을 정한다. 대상 제목은 응답에 없어 문장으로만 알린다
@@ -16,7 +17,7 @@ function targetPath(n: Notification) {
 }
 
 function sentence(n: Notification): { text: string; to: string | null } {
-  const name = n.actor?.nickname ?? (n.actor?.withdrawn ? '탈퇴한 회원' : '이름 없는 회원')
+  const { name, path } = authorView(n.actor)
   const post = targetPath(n)
   switch (n.type) {
     case 'COMMENT':
@@ -30,7 +31,7 @@ function sentence(n: Notification): { text: string; to: string | null } {
     case 'MENTION':
       return { text: `${name}님이 나를 언급했어요`, to: post }
     case 'NEW_FOLLOWER':
-      return { text: `${name}님이 나를 팔로우했어요`, to: n.actor?.nickname ? `/users/${encodeURIComponent(n.actor.nickname)}` : null }
+      return { text: `${name}님이 나를 팔로우했어요`, to: path }
     case 'RECHECK_REQUEST':
       return { text: '내 레시피에 다시 확인 요청이 들어왔어요', to: post }
     case 'REPORT_ACTION':

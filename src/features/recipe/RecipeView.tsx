@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { recordCopy, type Recipe } from '../post/detail'
 import { copyText } from '../../shared/lib/clipboard'
 import { monthDay } from '../../shared/lib/time'
-import { Checkbox, useToast } from '../../shared/ui'
+import { Checkbox, ConfirmModal, useToast } from '../../shared/ui'
 import { PromptBlock } from './PromptBlock'
 import styles from './RecipeView.module.css'
 
@@ -15,10 +15,11 @@ type Props = {
   loggedIn: boolean
   // 글쓰기 미리보기에서는 복사 수를 기록하지 않는다
   preview?: boolean
+  confirmLinks?: boolean
 }
 
 // 레시피 상세의 확인 날짜부터 잘 안될 때까지
-export function RecipeView({ postId, recipe, imageUrls, loggedIn, preview }: Props) {
+export function RecipeView({ postId, recipe, imageUrls, loggedIn, preview, confirmLinks }: Props) {
   const toast = useToast()
   const [values, setValues] = useState<Record<string, string>>({})
   const [checked, setChecked] = useState(false)
@@ -121,12 +122,7 @@ export function RecipeView({ postId, recipe, imageUrls, loggedIn, preview }: Pro
           <h2 className="text-headline">결과 예시</h2>
           {recipe.resultText && <p className={styles.result}>{recipe.resultText}</p>}
           {imageUrls.map((url) => <img key={url} className={styles.image} src={url} alt="결과 예시 이미지" loading="lazy" />)}
-          {recipe.resultLink && (
-            <a className={styles.link} href={recipe.resultLink} target="_blank" rel="noopener noreferrer nofollow ugc">
-              <ExternalLink aria-hidden />
-              {recipe.resultLink}
-            </a>
-          )}
+          {recipe.resultLink && <ResultLink value={recipe.resultLink} confirm={Boolean(preview || confirmLinks)} />}
         </section>
       )}
 
@@ -137,5 +133,32 @@ export function RecipeView({ postId, recipe, imageUrls, loggedIn, preview }: Pro
         </section>
       )}
     </div>
+  )
+}
+
+function ResultLink({ value, confirm }: { value: string; confirm: boolean }) {
+  const [open, setOpen] = useState(false)
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return <span>{value}</span>
+  }
+  if (!['http:', 'https:'].includes(url.protocol)) return <span>{value}</span>
+  const content = <><ExternalLink aria-hidden />{url.href}</>
+  if (!confirm || url.origin === window.location.origin) {
+    return <a className={styles.link} href={url.href} target="_blank" rel="noopener noreferrer nofollow ugc">{content}</a>
+  }
+  return (
+    <>
+      <button type="button" role="link" className={styles.link} onClick={() => setOpen(true)}>{content}</button>
+      <ConfirmModal open={open} kind="link" title="다른 사이트로 이동할까요?"
+        body="써머키 밖의 주소예요. 주소를 확인한 뒤 이동해 주세요" address={url.href} confirmLabel="이동하기"
+        onCancel={() => setOpen(false)}
+        onConfirm={() => {
+          window.open(url.href, '_blank', 'noopener,noreferrer')
+          setOpen(false)
+        }} />
+    </>
   )
 }

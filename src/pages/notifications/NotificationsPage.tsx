@@ -3,6 +3,8 @@ import { Bell, Check, Heart, MessageCircle, Plus, TriangleAlert, AtSign, Flag } 
 import { Link, useNavigate } from 'react-router'
 import { LoginRequired, unreadCountQueryKey, useMe } from '../../features/auth'
 import { describe, groupLabel, markRead, notificationsKey, useNotifications, type Notification, type NotificationType } from '../../features/notification'
+import { authorView } from '../../features/user/author'
+import { AuthorNames } from '../../features/user/AuthorLine'
 import { FollowButton, useProfile } from '../../features/user'
 import { ApiError, api, type CursorPage } from '../../shared/api'
 import { timeAgo } from '../../shared/lib/time'
@@ -119,6 +121,7 @@ function NotificationRow({ notification: n, heading, onOpen }: RowProps) {
   }
   const Icon = typeIcon[n.type]
   const system = !n.actor
+  const actor = authorView(n.actor)
   return (
     <>
       {heading && <li className={styles.group} aria-hidden>{heading}</li>}
@@ -127,9 +130,10 @@ function NotificationRow({ notification: n, heading, onOpen }: RowProps) {
         {system ? (
           <span className={styles.systemIcon} aria-hidden><TriangleAlert /></span>
         ) : (
-          <Avatar nickname={n.actor?.nickname ?? '탈퇴한 회원'} src={n.actor?.profileImageUrl} size={40} />
+          <Avatar nickname={actor.name} src={actor.image} size={40} />
         )}
         <div className={styles.text}>
+          {n.actor?.agent && <div className={styles.actor}><AuthorNames author={n.actor} /></div>}
           {to ? (
             <Link to={to} className={styles.link} onClick={go}>
               {!n.read && <span className="visually-hidden">안 읽음, </span>}
@@ -144,7 +148,7 @@ function NotificationRow({ notification: n, heading, onOpen }: RowProps) {
             {timeAgo(n.createdAt)}
           </p>
         </div>
-        {n.type === 'NEW_FOLLOWER' && n.actor?.nickname && <FollowBack nickname={n.actor.nickname} />}
+        {n.type === 'NEW_FOLLOWER' && !n.actor?.agent && n.actor?.nickname && <FollowBack nickname={n.actor.nickname} />}
       </li>
     </>
   )

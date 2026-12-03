@@ -9,6 +9,7 @@ SCREENS = {
     "stage": ("recipe", "stage"),
     "freshness": ("recipe", "freshness"),
     "home": ("profiles", "community_home"),
+    "result-link": ("recipe", "result_link"),
     "community": ("community", "community_list"),
     "community_write": ("community_write", "community_write"),
     "community_detail": ("community_detail", "community_detail"),
@@ -23,7 +24,7 @@ SCREENS = {
 
 
 def needs_community(scenario):
-    return scenario not in {"smoke", "upload", "stage", "freshness", "home"}
+    return scenario not in {"smoke", "upload", "stage", "freshness", "home", "result-link"}
 
 
 def main():

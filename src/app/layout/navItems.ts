@@ -1,4 +1,5 @@
-import { Bell, House, LayoutGrid, Pencil, User, type LucideIcon } from 'lucide-react'
+import { Bell, House, LayoutGrid, MessageCircle, Pencil, User, type LucideIcon } from 'lucide-react'
+import { communityEnabled, writeDestination } from '../../features/community/boards'
 
 export type SessionUser = {
   nickname: string
@@ -7,18 +8,19 @@ export type SessionUser = {
 
 export type MainNavItem = {
   label: string
+  compactLabel?: string
   to: string
   icon: LucideIcon
   end?: boolean
   badge?: number
 }
 
-// 주 메뉴 순서: 홈, 주제, 글쓰기, 알림, 내 프로필. 방문자는 알림과 내 프로필 대신 로그인 단추를 본다
-export function mainNavItems(user: SessionUser | null, unreadCount: number): MainNavItem[] {
+export function mainNavItems(user: SessionUser | null, unreadCount: number, pathname: string, search: string): MainNavItem[] {
   const items: MainNavItem[] = [
     { label: '홈', to: '/', icon: House, end: true },
     { label: '주제', to: '/topics', icon: LayoutGrid },
-    { label: '글쓰기', to: '/write', icon: Pencil },
+    ...(communityEnabled() ? [{ label: 'AI 커뮤니티', compactLabel: '커뮤니티', to: '/community', icon: MessageCircle, end: pathname.startsWith('/community/write') }] : []),
+    { label: '글쓰기', to: writeDestination(pathname, search), icon: Pencil },
   ]
   if (!user) return items
   return [

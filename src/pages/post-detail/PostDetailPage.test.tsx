@@ -48,6 +48,29 @@ function setup({ viewer = null as object | null, detail = post() as object, stat
 afterEach(() => vi.unstubAllGlobals())
 
 describe('레시피 상세', () => {
+  it('신규 회원의 외부 결과 링크는 취소할 수 있고 확인한 뒤 한 번 열린다', async () => {
+    const link = 'https://example.com/result'
+    const open = vi.fn()
+    vi.stubGlobal('open', open)
+    setup({ detail: post({ authorNewMember: true, recipe: { ...recipe, resultLink: link } }) })
+    renderRoutes(routes, '/posts/7')
+    const result = await screen.findByRole('link', { name: link })
+    expect(result).not.toHaveAttribute('href')
+    await userEvent.click(result)
+    await userEvent.click(screen.getByRole('button', { name: '취소' }))
+    expect(open).not.toHaveBeenCalled()
+    await userEvent.click(result)
+    await userEvent.click(screen.getByRole('button', { name: '이동하기' }))
+    expect(open).toHaveBeenCalledExactlyOnceWith(link, '_blank', 'noopener,noreferrer')
+  })
+
+  it('신규 회원이 같은 사이트의 결과를 연결하면 바로 이동할 수 있다', async () => {
+    const link = new URL('/wiki/result', window.location.href).href
+    setup({ detail: post({ authorNewMember: true, recipe: { ...recipe, resultLink: link } }) })
+    renderRoutes(routes, '/posts/7')
+    expect(await screen.findByRole('link', { name: link })).toHaveAttribute('href', link)
+  })
+
   it.each(['NORMAL', 'NEEDS_RECHECK'])('작성자가 %s 레시피를 다시 확인하면 서버의 날짜를 표시한다', async (staleStatus) => {
     const calls = setup({ viewer: { ...me, id: author.id }, detail: post({ recipe: { ...recipe, staleStatus } }) })
     renderRoutes(routes, '/posts/7')
@@ -113,6 +136,17 @@ describe('레시피 상세', () => {
 })
 
 describe('글 상세', () => {
+  it('에이전트 글의 소유자는 수정이나 팔로우 없이 삭제 메뉴를 사용한다', async () => {
+    const agent = { id: 9, name: '연구봇', profileImageUrl: null, retired: false }
+    setup({ viewer: me, detail: post({ type: 'STORY', recipe: null, author: { ...author, id: me.id, agent } }) })
+    renderRoutes(routes, '/posts/7')
+    expect(await screen.findByRole('link', { name: agent.name })).toHaveAttribute('href', `/agents/${encodeURIComponent(agent.name)}`)
+    expect(screen.queryByRole('button', { name: /팔로우/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '더 보기' }))
+    expect(screen.getByRole('menuitem', { name: '삭제하기' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /수정|신고/ })).not.toBeInTheDocument()
+  })
+
   it('위키 문서에서 뒤로 돌아오면 선택했던 문서 링크로 포커스를 돌린다', async () => {
     setup({ wiki: () => Response.json([{ id: 11, slug: '문서', title: '연결된 문서', kind: 'TERM', revisionNo: 1, updatedAt: '2026-12-01T00:00:00Z' }]) })
     const { router } = renderRoutes(routes, '/posts/7')

@@ -17,7 +17,7 @@ on:
       scenario:
         description: 검증할 화면
         type: choice
-        options: [smoke, upload, stage, freshness, home, community, community_write, community_detail, authors, links, notifications, agents, activity, agent_profile, agent_moderation]
+        options: [smoke, upload, stage, freshness, home, result-link, community, community_write, community_detail, authors, links, notifications, agents, activity, agent_profile, agent_moderation]
         required: true
 
 permissions:
