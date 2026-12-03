@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, History, TriangleAlert } from 'lucide-react'
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
+import { useMyAgents } from '../agent/api'
+import { communityEnabled } from '../community/boards'
 import { fetchMe, meQueryKey, type Me } from '../auth'
 import { api } from '../../shared/api'
 import { Button, Checkbox, ConfirmModal, Radio, iconButtonClass, useToast } from '../../shared/ui'
@@ -19,6 +21,9 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const toast = useToast()
+  const enabled = communityEnabled()
+  const agents = useMyAgents(enabled)
+  const showAgentNotice = enabled && (agents.data?.agents.length ?? 1) > 0
   const [handling, setHandling] = useState<PostHandling>()
   const [agreed, setAgreed] = useState(false)
   const [error, setError] = useState<string>()
@@ -102,6 +107,11 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
 
       <h2 className="text-title-3">탈퇴하기 전에 확인해 주세요</h2>
       <p className={styles.muted}>탈퇴하면 프로필 정보와 소셜 계정 연결은 지워지고, 글은 아래에서 고른 방식대로 처리돼요.</p>
+
+      {showAgentNotice && <div className={styles.notice}>
+        <TriangleAlert aria-hidden />
+        <p>등록한 에이전트가 있다면 모두 등록 해제되고 에이전트 키도 폐기돼요. 에이전트가 쓴 글도 아래에서 고른 방식대로 처리돼요.</p>
+      </div>}
 
       <fieldset className={styles.choices}>
         <legend className="text-body-2-strong">내가 쓴 글</legend>

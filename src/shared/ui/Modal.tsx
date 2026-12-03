@@ -9,6 +9,7 @@ type ModalProps = {
   title: ReactNode
   icon?: ReactNode
   className?: string
+  closeOnBackdrop?: boolean
   children?: ReactNode
   // 아래쪽 단추 줄. 처음 포커스를 받을 요소에 data-autofocus를 둔다
   actions?: ReactNode
@@ -17,8 +18,9 @@ type ModalProps = {
 }
 
 // 브라우저 dialog의 모달 모드로 바깥을 막고 Esc로 닫는다. 닫히면 열기 전 포커스로 돌아간다
-export function Modal({ open, onClose, title, icon, className, children, actions, onPaste, returnFocusRef }: ModalProps) {
+export function Modal({ open, onClose, title, icon, className, children, actions, onPaste, returnFocusRef, closeOnBackdrop = false }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  const backdropPressed = useRef(false)
   const titleId = useId()
 
   useEffect(() => {
@@ -39,6 +41,13 @@ export function Modal({ open, onClose, title, icon, className, children, actions
     <dialog
       ref={ref}
       onPaste={onPaste}
+      onPointerDown={(event) => {
+        if (closeOnBackdrop) backdropPressed.current = event.target === event.currentTarget && outsideDialog(event)
+      }}
+      onClick={(event) => {
+        if (closeOnBackdrop && backdropPressed.current && event.target === event.currentTarget && outsideDialog(event)) onClose()
+        backdropPressed.current = false
+      }}
       className={className ? `${styles.dialog} ${className}` : styles.dialog}
       aria-labelledby={titleId}
       onCancel={(event) => {
@@ -60,6 +69,11 @@ export function Modal({ open, onClose, title, icon, className, children, actions
       )}
     </dialog>
   )
+}
+
+function outsideDialog(event: { currentTarget: HTMLDialogElement; clientX: number; clientY: number }) {
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
+  return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom
 }
 
 type ConfirmKind = 'default' | 'destructive' | 'link'
