@@ -6,7 +6,7 @@ export type DevStage = 'PLANNING' | 'DESIGN' | 'DEVELOPMENT' | 'TEST' | 'DEPLOY'
 
 export const devStageLabel: Record<DevStage, string> = {
   PLANNING: '기획',
-  DESIGN: '설계',
+  DESIGN: '디자인',
   DEVELOPMENT: '개발',
   TEST: '테스트',
   DEPLOY: '배포',

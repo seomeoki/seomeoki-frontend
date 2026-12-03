@@ -19,6 +19,7 @@ const routes = [{
 function setup({
   viewer = me as object | null,
   patch = (body: Record<string, unknown>) => Response.json({ ...profile, ...body }),
+  presign = () => Response.json({ uploadUrl: '/profile-upload', method: 'PUT', headers: {}, fileUrl: '/images/photo.png' }),
   upload = (): Response | Promise<Response> => new Response(),
 } = {}) {
   const bodies: unknown[] = []
@@ -27,9 +28,7 @@ function setup({
     if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
     if (path === '/notifications/unread-count') return Response.json({ count: 0 })
     if (path === '/tools') return Response.json([{ id: 1, slug: 'chatgpt', name: 'ChatGPT' }, { id: 2, slug: 'claude', name: 'Claude' }])
-    if (path === '/files/presign') return Response.json({
-      uploadUrl: '/profile-upload', method: 'PUT', headers: {}, fileUrl: '/images/photo.png',
-    })
+    if (path === '/files/presign') return presign()
     if (path === '/profile-upload') return upload()
     if (path === '/auth/logout') {
       viewer = null
@@ -144,6 +143,29 @@ describe('프로필 편집과 설정', () => {
     expect(await screen.findByText('사진을 올리지 못했어요')).toBeVisible()
     await user.click(screen.getByRole('link', { name: '내 프로필로 돌아가기' }))
     expect(await screen.findByRole('heading', { name: '프로필 화면' })).toBeVisible()
+  })
+
+  it.each([true, false])('사진 횟수 제한 뒤 날짜 안내와 프로필 저장을 처리한다 (Retry-After: %s)', async (hasRetry) => {
+    const retryAt = new Date(2026, 10, 15, 13, 12, 11)
+    const headers: HeadersInit = hasRetry ? { 'Retry-After': retryAt.toUTCString() } : {}
+    const bodies = setup({ presign: () => Response.json({ code: 'RATE_LIMITED' }, { status: 429, headers }) })
+    renderRoutes(routes, '/settings')
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('소개'), ' 수정')
+    const nickname = screen.getByLabelText('닉네임')
+    await user.clear(nickname)
+    await user.type(nickname, '새닉네임')
+    await user.upload(screen.getByLabelText('프로필 사진 파일'), new File(['사진'], 'photo.png', { type: 'image/png' }))
+    const message = await screen.findByText(/사진 업로드 횟수 제한에 도달했어요/)
+    expect(message).toHaveTextContent('바꾼 닉네임과 소개는 지금 저장할 수 있어요')
+    if (hasRetry) expect(message).toHaveTextContent(/11월 15일.*1:12:11부터 다시 올릴 수 있어요/)
+    else {
+      expect(message).toHaveTextContent('잠시 뒤 다시 올려 주세요')
+      expect(message).not.toHaveTextContent('부터')
+    }
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await screen.findByRole('heading', { name: '프로필 화면' })
+    expect(bodies).toEqual([expect.objectContaining({ nickname: '새닉네임', bio: '소개 수정', profileImageUrl: '' })])
   })
 
   it('로그아웃을 확인하면 홈으로 간다', async () => {
