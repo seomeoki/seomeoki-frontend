@@ -16,7 +16,7 @@ export default function GuidePage() {
   // 좁은 화면에서 지금 문서 이름이 가려지지 않게 옆으로 넘겨 둔다
   useEffect(() => {
     nav.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [doc])
+  }, [doc, previous])
   if (!page) return <NotFoundPage />
   return (
     <article className={styles.page} aria-labelledby="guide-title">
@@ -28,7 +28,8 @@ export default function GuidePage() {
       </nav>
       <h1 id="guide-title" className="text-title-2">{previous ? `이전 ${page.title}` : page.title}</h1>
       <p className={styles.updated}>{page.updated}에 고침</p>
-      {previous && <Link to={`/guide/${doc}`}>현재 안내 보기</Link>}
+      {previous && <Link to={`/guide/${doc === 'privacy-20261203' ? 'privacy' : doc}`}>현재 안내 보기</Link>}
+      {previous && doc === 'privacy' && <Link to="/guide/previous/privacy-20261203">2026년 12월 3일 개인정보 처리방침 보기</Link>}
       <details key={doc} className={styles.toc}>
         <summary>목차</summary>
         <ol>

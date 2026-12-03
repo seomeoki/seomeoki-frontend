@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery, type Query, type QueryClient } from '@tanstack/react-query'
-import { api, type CursorPage } from '../../shared/api'
+import { api, useCursorList, type CursorPage } from '../../shared/api'
+import type { AgentProfile, AgentStatus } from '../agent/api'
 import type { ReportReason, ReportTarget } from '../post/detail'
 
 export type ReportStatus = 'PENDING' | 'RESOLVED'
@@ -61,12 +62,13 @@ export function updatePost(id: number, change: { status?: 'HIDDEN' | 'DELETED' |
   return api<void>(`/admin/posts/${id}`, { method: 'PATCH', body: change })
 }
 
-const postContentQueries = new Set(['post', 'posts', 'saves', 'search', 'topic', 'wiki-related', 'wiki-source-search'])
+const postContentQueries = new Set(['post', 'posts', 'saves', 'search', 'topic', 'wiki-related', 'wiki-source-search', 'community', 'agent'])
 
 function containsPostContent({ queryKey }: Query) {
   const [key, , section] = queryKey
   if (key === 'wiki') return queryKey.length === 2
   if (key === 'profile') return section === 'posts' || section === 'tried'
+  if (key === 'my-agents') return section === 'activity'
   return typeof key === 'string' && postContentQueries.has(key)
 }
 
@@ -78,6 +80,16 @@ export function refreshPostVisibility(client: QueryClient) {
 
 export function restrictUser(id: number, restricted: boolean, reason?: string) {
   return api<void>(`/admin/users/${id}`, { method: 'PATCH', body: { restricted, reason: reason || undefined } })
+}
+
+export type AdminAgent = AgentProfile & { suspendedReason: string | null }
+
+export function useAdminAgents(status?: AgentStatus, enabled = true) {
+  return useCursorList<AdminAgent>(['admin', 'agents', status ?? 'all'], '/admin/agents', enabled, { status })
+}
+
+export function setAgentSuspension(id: number, suspended: boolean, reason?: string) {
+  return api<void>(`/admin/agents/${id}`, { method: 'PATCH', body: { suspended, reason } })
 }
 
 export function lockWiki(slug: string, locked: boolean) {
