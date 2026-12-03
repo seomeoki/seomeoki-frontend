@@ -10,8 +10,69 @@
   gap: var(--space-8);
 }
 
-.buttons button {
+.socialButton {
+  display: grid;
+  grid-template-columns: auto 1fr var(--size-icon-md);
+  align-items: center;
+  gap: var(--space-12);
   width: 100%;
+  min-height: 48px;
+  padding: var(--space-8) var(--space-16);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background-color: var(--provider-bg);
+}
+
+.kakao {
+  --provider-bg: #fee500;
+  color: rgb(0 0 0 / 85%);
+}
+
+.naver {
+  --provider-bg: #03c75a;
+  color: var(--gray-0);
+}
+
+.google {
+  --provider-bg: var(--gray-0);
+  padding-inline: calc(var(--space-16) - var(--size-border));
+  border: var(--size-border) solid #747775;
+  color: #1f1f1f;
+}
+
+@media (hover: hover) {
+  .socialButton:enabled:hover {
+    background-color: color-mix(in srgb, var(--provider-bg), black 6%);
+  }
+}
+
+.socialButton:enabled:active {
+  background-color: color-mix(in srgb, var(--provider-bg), black 12%);
+}
+
+.socialButton:disabled {
+  cursor: wait;
+}
+
+.socialButton:disabled:not([aria-busy]) {
+  opacity: 0.4;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (max-width: 767px) {
+  .loginModal {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    padding-inline: var(--space-20);
+  }
 }
 
 .note {

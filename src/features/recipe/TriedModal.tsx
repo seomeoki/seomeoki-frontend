@@ -6,7 +6,7 @@ import { useTools } from '../topic/api'
 import type { Tried, TriedInput } from './tried'
 import styles from './TriedModal.module.css'
 
-const NOTE_MAX = 1000
+const NOTE_MAX = 500
 
 type Props = {
   open: boolean
@@ -26,7 +26,7 @@ export function TriedModal({ open, recipeTitle, initial, onClose, onSubmit }: Pr
   const [imageUrl, setImageUrl] = useState<string | null>(initial?.imageUrl ?? null)
   const [fileName, setFileName] = useState<string>()
   const [uploading, setUploading] = useState(false)
-  const [errors, setErrors] = useState<{ success?: string; image?: string; send?: string }>({})
+  const [errors, setErrors] = useState<{ success?: string; note?: string; image?: string; send?: string }>({})
   const [secret, setSecret] = useState<FieldError[] | null>(null)
   const [sending, setSending] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
@@ -60,6 +60,11 @@ export function TriedModal({ open, recipeTitle, initial, onClose, onSubmit }: Pr
     if (success === null) {
       setErrors({ success: '됐는지 안 됐는지 골라 주세요' })
       document.querySelector<HTMLInputElement>('input[name="tried-success"]')?.focus()
+      return
+    }
+    if (note.length > NOTE_MAX) {
+      setErrors({ note: '한마디는 500자까지 적을 수 있어요' })
+      document.getElementById('tried-note')?.focus()
       return
     }
     setSending(true)
@@ -107,10 +112,15 @@ export function TriedModal({ open, recipeTitle, initial, onClose, onSubmit }: Pr
           onChange={(e) => setToolId(e.target.value ? Number(e.target.value) : null)}
         />
         <Textarea
+          id="tried-note"
           label={success === false ? '어디서 막혔나요 (선택)' : '한마디 (선택)'}
           helper={success === false ? '어떤 결과가 나왔는지 적어 주면 작성자가 고칠 때 도움이 돼요' : '다른 사람이 따라 할 때 도움이 되는 점을 적어 주세요'}
           value={note}
-          onChange={(e) => setNote(e.target.value)}
+          onChange={(e) => {
+            setNote(e.target.value)
+            if (errors.note) setErrors({ ...errors, note: undefined })
+          }}
+          error={errors.note}
           maxLength={NOTE_MAX}
           showCounter
           rows={3}

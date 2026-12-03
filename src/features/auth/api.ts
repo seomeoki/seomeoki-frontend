@@ -24,8 +24,14 @@ export async function fetchMe(): Promise<Me | null> {
   }
 }
 
+const sessionQuery = { queryKey: meQueryKey, queryFn: fetchMe, staleTime: 5 * 60_000 }
+export function useSession() {
+  return useQuery(sessionQuery)
+}
+
+// 가입 전에는 공개 화면에서 방문자와 같은 동작을 제공한다
 export function useMe() {
-  return useQuery({ queryKey: meQueryKey, queryFn: fetchMe, staleTime: 5 * 60_000 })
+  return useQuery({ ...sessionQuery, select: (viewer) => viewer?.onboarded ? viewer : null })
 }
 
 export const unreadCountQueryKey = ['notifications', 'unread-count'] as const
