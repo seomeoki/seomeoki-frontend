@@ -67,3 +67,13 @@ jobs:
             -o ServerAliveInterval=15 -p "$DEPLOY_PORT" "jack@$DEPLOY_HOST" "$(git rev-parse HEAD)"
       - if: always()
         run: rm -f ~/.ssh/deploy_key
+      - name: 운영 커뮤니티 방문자 화면 확인
+        if: steps.release.outputs.current == 'true'
+        run: |
+          enabled=$(node --input-type=module -e "import { loadEnv } from 'vite'; process.stdout.write(loadEnv('production', process.cwd()).VITE_COMMUNITY_ENABLED ?? '')")
+          if [[ "$enabled" == true ]]; then
+            python3 -m venv "$RUNNER_TEMP/public-browser"
+            "$RUNNER_TEMP/public-browser/bin/pip" install --quiet playwright==1.60.0
+            "$RUNNER_TEMP/public-browser/bin/python" tests/browser/public_community.py \
+              https://seomeoki.duckdns.org https://seomeoki-frontend.vercel.app
+          fi
