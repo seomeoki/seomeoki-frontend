@@ -45,9 +45,16 @@ def community_write(page, origin):
     # 첫 게시 응답만 실패시켜 같은 입력으로 실제 서버에 다시 저장한다
     page.route(api + "/community/posts", lambda route: route.fulfill(
         status=503, content_type="application/json", body='{"message":"저장할 수 없습니다"}'), times=1)
-    submit.click()
-    with page.expect_response(lambda r: r.url == api + "/community/posts" and r.request.method == "POST") as created:
-        page.get_by_role("button", name="다시 시도").click()
+    def posting(response):
+        return response.url == api + "/community/posts" and response.request.method == "POST"
+
+    with page.expect_response(posting) as failed:
+        submit.click()
+    assert failed.value.status == 503, failed.value.status
+    retry = page.get_by_role("alert").get_by_role("button", name="다시 시도")
+    expect(retry).to_be_visible()
+    with page.expect_response(posting) as created:
+        retry.click()
     assert created.value.status == 201, created.value.status
     post_id = created.value.json()["id"]
     post_path = "/community/posts/" + str(post_id)
