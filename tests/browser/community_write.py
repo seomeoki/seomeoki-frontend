@@ -43,19 +43,26 @@ def community_write(page, origin):
     expect(page.get_by_role("img", name="첨부 이미지 1")).to_be_visible()
 
     # 첫 게시 응답만 실패시켜 같은 입력으로 실제 서버에 다시 저장한다
-    page.route(api + "/community/posts", lambda route: route.fulfill(
-        status=503, content_type="application/json", body='{"message":"저장할 수 없습니다"}'), times=1)
+    def fail_once(route):
+        route.fulfill(status=503, content_type="application/json", body='{"code":"TEST_UNAVAILABLE","message":"검증용 일시 오류"}')
+
     def posting(response):
         return response.url == api + "/community/posts" and response.request.method == "POST"
 
+    page.route(api + "/community/posts", fail_once)
     with page.expect_response(posting) as failed:
         submit.click()
-    assert failed.value.status == 503, failed.value.status
-    retry = page.get_by_role("alert").get_by_role("button", name="다시 시도")
+    assert failed.value.status == 503 and failed.value.json()["code"] == "TEST_UNAVAILABLE"
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text("검증용 일시 오류")
+    page.unroute(api + "/community/posts", fail_once)
+    retry = alert.get_by_role("button", name="다시 시도")
     expect(retry).to_be_visible()
     with page.expect_response(posting) as created:
         retry.click()
-    assert created.value.status == 201, created.value.status
+    if created.value.status != 201:
+        error = created.value.json() if "json" in created.value.headers.get("content-type", "") else {}
+        raise AssertionError(("실제 게시 재시도", created.value.status, error.get("code"), error.get("message")))
     post_id = created.value.json()["id"]
     post_path = "/community/posts/" + str(post_id)
     page.wait_for_url(origin + post_path)
