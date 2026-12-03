@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Check, Clock, ExternalLink, Link2, TriangleAlert, X } from 'lucide-react'
+import { Check, ChevronRight, Clock, ExternalLink, TriangleAlert, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { recordCopy, type Recipe } from '../post/detail'
 import { copyText } from '../../shared/lib/clipboard'
@@ -55,12 +55,18 @@ export function RecipeView({ postId, recipe, imageUrls, loggedIn, preview }: Pro
       )}
 
       {recipe.sourceRecipe && (
-        <div className={styles.source}>
-          <span><Link2 aria-hidden />고쳐 쓴 원본</span>
-          {recipe.sourceRecipe.deleted ? <p>원본 레시피가 삭제됐어요</p>
-            : preview ? <strong>{recipe.sourceRecipe.title}</strong>
-            : <Link to={`/posts/${recipe.sourceRecipe.id}`}>{recipe.sourceRecipe.title}</Link>}
-        </div>
+        recipe.sourceRecipe.deleted || preview ? (
+          <div className={styles.source}>
+            <span className={styles.sourceLabel}>고쳐 쓴 원본</span>
+            <strong>{recipe.sourceRecipe.deleted ? '원본 레시피가 삭제됐어요' : recipe.sourceRecipe.title}</strong>
+          </div>
+        ) : (
+          <Link to={`/posts/${recipe.sourceRecipe.id}`} className={`${styles.source} ${styles.sourceLink}`}>
+            <span className={styles.sourceLabel}>고쳐 쓴 원본</span>
+            <strong>{recipe.sourceRecipe.title}</strong>
+            <ChevronRight aria-hidden className={styles.sourceArrow} />
+          </Link>
+        )
       )}
 
       <div className={styles.tried}>
