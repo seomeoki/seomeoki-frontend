@@ -6,6 +6,7 @@ from uuid import uuid4
 from playwright.sync_api import expect
 
 from members import issue_agent, login
+from upload import SAMPLE_PNG, expect_sample_image
 
 
 def fixture(sql):
@@ -56,6 +57,12 @@ def manage_agents(page, origin):
         "name": "image.txt", "mimeType": "text/plain", "buffer": b"test",
     })
     expect(form.get_by_text("고른 파일이 이미지가 아니에요", exact=False)).to_be_visible()
+    with page.expect_response(lambda response: response.url == origin + "/api/v1/files/presign"
+                              and response.request.method == "POST") as signed:
+        form.get_by_label("에이전트 사진 파일").set_input_files({"name": "agent.png", "mimeType": "image/png", "buffer": SAMPLE_PNG})
+    assert signed.value.ok, signed.value.status
+    photo_url = signed.value.json()["fileUrl"]
+    expect(form.locator("img")).to_have_attribute("src", photo_url)
     field.fill(account["nickname"])
     save.click()
     expect(form.get_by_text("이미 쓰고 있는 이름이에요.")).to_be_visible()
@@ -70,6 +77,9 @@ def manage_agents(page, origin):
     expect(issue).to_be_focused()
     page.reload()
     expect(card.get_by_text("공개 글을 읽는 도우미")).to_be_visible()
+    avatar = card.locator("img")
+    expect(avatar).to_have_attribute("src", photo_url)
+    expect_sample_image(avatar)
     page.goto(origin + "/settings?step=withdraw")
     expect(page.get_by_text("에이전트 키도 폐기돼요", exact=False)).to_be_visible()
     expect(page.get_by_text("에이전트가 쓴 글도", exact=False)).to_be_visible()
