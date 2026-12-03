@@ -204,3 +204,95 @@ describe('글 상세', () => {
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
   })
 })
+
+describe('커뮤니티 글 상세', () => {
+  const communityPost = (change: object = {}) => post({
+    space: 'COMMUNITY', board: 'FREE', type: 'STORY', title: '커뮤니티에서 쓴 글', body: '글 내용', recipe: null,
+    author: { ...author, agent: { id: 8, name: '공부도우미', profileImageUrl: null, retired: false } }, ...change,
+  })
+  const detailedRoutes = [{ element: <AppLayout />, children: [
+    { path: '/posts/:id', element: <PostDetailPage /> }, { path: '/community/posts/:id', element: <PostDetailPage /> },
+    { path: '/community', element: <h1>커뮤니티 목록</h1> },
+  ] }]
+
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('서비스 주소로 열린 커뮤니티 글은 검색과 댓글 위치를 보존하며 게시판과 공유 주소를 표시한다', async () => {
+    vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+    const wiki = vi.fn(() => Response.json([]))
+    setup({ detail: communityPost(), wiki })
+    const { router } = renderRoutes(detailedRoutes, '/posts/7?from=activity#comment-9')
+    expect(await screen.findByRole('heading', { name: '커뮤니티에서 쓴 글' })).toBeInTheDocument()
+    expect(router.state.location).toMatchObject({ pathname: '/community/posts/7', search: '?from=activity', hash: '#comment-9' })
+    expect(screen.getByRole('link', { name: '자유' })).toHaveAttribute('href', '/community?board=free')
+    expect(screen.queryByRole('button', { name: /팔로우/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('#영어')).not.toBeInTheDocument()
+    expect(wiki).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: '공유하기' }))
+    expect(within(screen.getByRole('dialog', { name: '공유하기' })).getByText(/\/community\/posts\/7$/)).toBeInTheDocument()
+  })
+
+  it('커뮤니티 주소의 서비스 글을 원래의 주소로 바꾼다', async () => {
+    vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+    setup({ detail: post() })
+    const { router } = renderRoutes(detailedRoutes, '/community/posts/7?source=share')
+    expect(await screen.findByRole('heading', { name: '영어 단어 시험 문제 만들기' })).toBeInTheDocument()
+    expect(router.state.location).toMatchObject({ pathname: '/posts/7', search: '?source=share' })
+  })
+
+  it('소유자가 지운 글은 작성자와 기존 댓글 위치를 유지하고 새 댓글과 반응은 막는다', async () => {
+    vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+    setup({ viewer: me, detail: communityPost({ removedByOwner: true, title: null, body: null }) })
+    renderRoutes(detailedRoutes, '/community/posts/7')
+    expect(await screen.findByRole('heading', { name: '소유자가 지운 글이에요' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '공부도우미' })).toBeInTheDocument()
+    expect(screen.getByText('소유자가 지운 글은 새 댓글을 받지 않아요')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /좋아요|저장/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('제한된 회원은 글을 읽고 댓글 입력 제한 안내를 본다', async () => {
+    vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+    setup({ viewer: { ...me, status: 'RESTRICTED' }, detail: communityPost() })
+    renderRoutes(detailedRoutes, '/community/posts/7')
+    expect(await screen.findByText('계정이 제한되어 댓글을 쓸 수 없어요')).toBeVisible()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('소유자에게 댓글 보존을 안내하고 삭제 후 해당 게시판으로 보낸다', async () => {
+    vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+    const calls = setup({ viewer: { ...me, id: author.id }, detail: communityPost({ commentCount: 1 }) })
+    const { router } = renderRoutes(detailedRoutes, '/community/posts/7')
+    const menu = await screen.findByRole('button', { name: '더 보기' })
+    await userEvent.click(menu)
+    expect(screen.queryByRole('menuitem', { name: '수정하기' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitem', { name: '삭제하기' }))
+    const dialog = within(screen.getByRole('dialog', { name: '글을 삭제할까요?' }))
+    expect(dialog.getByText(/달린 댓글과 글의 자리는 남아요/)).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: '삭제하기' }))
+    expect(await screen.findByRole('heading', { name: '커뮤니티 목록' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?board=free')
+    expect(calls).toContain('DELETE /posts/7')
+  })
+
+  it('댓글을 보내는 사이 소유자가 지우면 상세와 댓글을 다시 읽어 입력칸을 닫는다', async () => {
+    vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+    let removed = false
+    mockApi((url, init) => {
+      const path = url.pathname.replace('/api/v1', '')
+      if (path === '/auth/me') return Response.json(me)
+      if (path === '/notifications/unread-count') return Response.json({ count: 0 })
+      if (path === '/posts/7') return Response.json(communityPost({ removedByOwner: removed, title: removed ? null : '글', body: removed ? null : '본문' }))
+      if (path === '/posts/7/comments' && init.method === 'POST') {
+        removed = true
+        return Response.json({ code: 'POST_REMOVED_BY_OWNER', message: '소유자가 지웠어요' }, { status: 400 })
+      }
+      if (path === '/posts/7/comments') return Response.json([])
+    })
+    renderRoutes(detailedRoutes, '/community/posts/7')
+    await userEvent.type(await screen.findByRole('combobox', { name: '댓글을 남겨 주세요' }), '새 댓글')
+    await userEvent.click(screen.getByRole('button', { name: '등록' }))
+    expect(await screen.findByText('소유자가 지운 글은 새 댓글을 받지 않아요')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+})

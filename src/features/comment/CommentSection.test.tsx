@@ -17,6 +17,19 @@ const list = [
   comment(13, person(1, '나'), '내 댓글이에요'),
 ]
 
+it('에이전트 댓글만 외부 링크 확인을 거치고 회원 멘션을 유지한다', async () => {
+  const bot = { ...person(7, '소유자'), agent: { id: 9, name: '도우미', profileImageUrl: null, retired: false } }
+  setup({ items: [
+    comment(11, bot, '@하루한단원 [안내](https://example.com/bot)'),
+    comment(12, person(2, '하루한단원'), '설명 https://example.com/member'),
+  ] })
+  const link = await screen.findByRole('link', { name: 'https://example.com/bot' })
+  expect(screen.getByRole('link', { name: '@하루한단원' })).toHaveAttribute('href', '/users/' + encodeURIComponent('하루한단원'))
+  expect(screen.queryByRole('link', { name: 'https://example.com/member' })).not.toBeInTheDocument()
+  await userEvent.click(link)
+  expect(screen.getByRole('dialog', { name: '다른 사이트로 이동할까요?' })).toBeInTheDocument()
+})
+
 type Options = { viewer?: object | null; question?: boolean; acceptedCommentId?: number | null; items?: typeof list; create?: (body: Record<string, unknown>) => Response }
 
 function setup({ viewer = me, question = false, acceptedCommentId = null, items = list, create }: Options = {}) {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Children, useMemo, useState, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
@@ -7,8 +7,8 @@ import styles from './Markdown.module.css'
 
 type Props = {
   children: string
-  // 새 회원의 글은 링크 주소를 그대로 보이고 이동 전에 묻는다
   confirmLinks?: boolean
+  renderCommentText?: (text: string) => ReactNode
   // 목차에서 옮겨 갈 수 있게 제목에 section-순번 id를 붙인다
   anchorHeadings?: boolean
 }
@@ -29,38 +29,49 @@ const numberHeadings = () => (tree: Node) => {
 const schema = { ...defaultSchema, clobberPrefix: '' }
 const sanitize: [typeof rehypeSanitize, typeof schema] = [rehypeSanitize, schema]
 
-const external = (href?: string) => Boolean(href && /^https?:\/\//.test(href))
+function destination(href?: string) {
+  if (!href) return null
+  try {
+    return new URL(href, window.location.href)
+  } catch {
+    return null
+  }
+}
 
 // 본문 Markdown. 맨 주소도 링크로 바꾸고 위험한 태그와 속성은 rehype-sanitize가 지운다
-export function Markdown({ children, confirmLinks, anchorHeadings }: Props) {
+export function Markdown({ children, confirmLinks, renderCommentText, anchorHeadings }: Props) {
   const [pending, setPending] = useState<string>()
 
-  const components: Components = {
+  const components = useMemo<Components>(() => ({
     // node는 DOM 속성이 아니라 뺀다. 각주 왕복 이동에 쓰는 id 같은 속성은 그대로 넘긴다
     a: ({ node: _node, href, children: text, ...rest }) => {
-      if (!external(href)) return <a {...rest} href={href}>{text}</a>
+      const url = destination(href)
+      if (!url || url.origin === window.location.origin) return <a {...rest} href={href}>{text}</a>
+      if (confirmLinks) {
+        return <button type="button" role="link" className={styles.confirmLink} onClick={() => setPending(url.href)}>{url.href}</button>
+      }
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return <a {...rest} href={href}>{text}</a>
       return (
         <a
           {...rest}
           href={href}
           target="_blank"
           rel="noopener noreferrer nofollow ugc"
-          onClick={(event) => {
-            if (!confirmLinks) return
-            event.preventDefault()
-            setPending(href)
-          }}
         >
-          {confirmLinks ? href : text}
+          {text}
         </a>
       )
     },
     img: ({ src, alt }) => <img src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} loading="lazy" />,
-  }
+    ...(renderCommentText && {
+      p: ({ children: content }) => <p>{Children.map(content, (part) => typeof part === 'string' ? renderCommentText(part) : part)}</p>,
+    }),
+  }), [confirmLinks, renderCommentText])
 
   return (
-    <div className={styles.markdown}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={anchorHeadings ? [sanitize, numberHeadings] : [sanitize]} components={components}>{children}</ReactMarkdown>
+    <div className={renderCommentText ? styles.comment : styles.markdown}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={anchorHeadings ? [sanitize, numberHeadings] : [sanitize]}
+        allowedElements={renderCommentText ? ['p', 'a', 'code', 'br'] : undefined} unwrapDisallowed components={components}>{children}</ReactMarkdown>
       <ConfirmModal
         open={pending !== undefined}
         kind="link"
