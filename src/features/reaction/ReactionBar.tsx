@@ -10,7 +10,7 @@ import styles from './ReactionBar.module.css'
 
 type Props = {
   post: PostDetail
-  isAuthor: boolean
+  role: 'reader' | 'author' | 'owner'
   onEdit: () => void
   onDelete: () => void
   onReport: () => void
@@ -19,7 +19,7 @@ type Props = {
 type Kind = 'like' | 'save'
 
 // 좋아요, 저장, 써봤어요 수, 공유, 더 보기. 좋아요와 저장은 먼저 바꾸고 실패하면 되돌린다
-export function ReactionBar({ post, isAuthor, onEdit, onDelete, onReport }: Props) {
+export function ReactionBar({ post, role, onEdit, onDelete, onReport }: Props) {
   const { data: me } = useMe()
   const requestLogin = useLoginPrompt()
   const toast = useToast()
@@ -76,9 +76,9 @@ export function ReactionBar({ post, isAuthor, onEdit, onDelete, onReport }: Prop
       <MoreMenu
         items={[
           { label: '링크 복사', icon: <Link2 aria-hidden />, onSelect: () => copyLink(postUrl(post.id), toast) },
-          ...(isAuthor
+          ...(role !== 'reader'
             ? [
-                { label: '수정하기', icon: <Pencil aria-hidden />, onSelect: onEdit },
+                ...(role === 'author' ? [{ label: '수정하기', icon: <Pencil aria-hidden />, onSelect: onEdit }] : []),
                 { label: '삭제하기', icon: <Trash2 aria-hidden />, onSelect: onDelete, danger: true },
               ]
             : [{ label: '신고하기', icon: <Flag aria-hidden />, onSelect: onReport, danger: true }]),
@@ -89,7 +89,7 @@ export function ReactionBar({ post, isAuthor, onEdit, onDelete, onReport }: Prop
   )
 }
 
-type MenuItem = { label: string; icon: React.ReactNode; onSelect: () => void; danger?: boolean }
+type MenuItem = { label: string; icon: React.ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean }
 
 // 더 보기 메뉴. Esc와 바깥 누름으로 닫고 단추로 포커스를 돌린다
 export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; label?: string }) {
@@ -99,7 +99,7 @@ export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; l
 
   useEffect(() => {
     if (!open) return
-    wrap.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    wrap.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
     const outside = (event: PointerEvent) => {
       if (!wrap.current?.contains(event.target as Node)) setOpen(false)
     }
@@ -113,7 +113,7 @@ export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; l
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    const list = [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const list = [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])]
     const index = list.indexOf(document.activeElement as HTMLElement)
     if (event.key === 'Escape') {
       event.stopPropagation()
@@ -141,6 +141,7 @@ export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; l
               <button
                 type="button"
                 role="menuitem"
+                disabled={item.disabled}
                 className={item.danger ? `${styles.item} ${styles.danger}` : styles.item}
                 onClick={() => {
                   close()

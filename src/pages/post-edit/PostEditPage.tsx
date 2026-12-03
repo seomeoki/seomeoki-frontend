@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Lock } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { rememberReturnTo, useMe, type Me } from '../../features/auth'
+import { communityEnabled } from '../../features/community/boards'
 import { usePost, type PostDetail } from '../../features/post'
+import { authorRole } from '../../features/user/author'
 import { fromPost } from '../../features/post/write/form'
 import { PostForm } from '../../features/post/write/PostForm'
 import { ApiError } from '../../shared/api'
@@ -33,7 +35,10 @@ export default function PostEditPage() {
       </div>
     )
   }
-  if (post.data.author.id !== me.id) {
+  if (post.data.space === 'COMMUNITY') {
+    return communityEnabled() ? <Navigate to={`/community/posts/${postId}/edit`} replace /> : <NotFoundPage />
+  }
+  if (authorRole(post.data.author, me.id) !== 'author') {
     return (
       <section className={styles.status}>
         <title>권한 없음 | 써머키</title>

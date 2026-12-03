@@ -53,6 +53,8 @@
 }
 
 .name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   position: relative;
   font-weight: 600;
   color: var(--color-text-primary);

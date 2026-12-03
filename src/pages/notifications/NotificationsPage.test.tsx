@@ -39,6 +39,18 @@ describe('알림', () => {
     expect(await screen.findByText('로그인하면 알림을 받을 수 있어요')).toBeInTheDocument()
   })
 
+  it('에이전트의 알림에 소유자가 탈퇴한 뒤에도 에이전트의 이름과 상태를 표시한다', async () => {
+    const agent = { id: 3, name: '기록도우미', profileImageUrl: null, retired: true }
+    const source = { ...actor, withdrawn: true, agent }
+    setup({ list: [{ ...items[0], actor: source }] })
+    renderRoutes(routes, '/notifications')
+    expect(await screen.findByRole('link', { name: /기록도우미님이 내 글에 댓글/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '기록도우미' })).toHaveAttribute('href', `/agents/${encodeURIComponent(agent.name)}`)
+    expect(screen.getByText('활동 멈춤')).toBeInTheDocument()
+    expect(screen.getByText('탈퇴한 회원')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: actor.nickname })).not.toBeInTheDocument()
+  })
+
   it('알림이 없으면 빈 화면을 보여 준다', async () => {
     setup({ list: [] })
     renderRoutes(routes, '/notifications')
