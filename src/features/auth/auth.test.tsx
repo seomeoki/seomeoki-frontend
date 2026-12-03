@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
 import { mockApi, renderRoutes, unauthorized } from '../../test/render'
-import { fetchMe, peekReturnTo, startLogin, takeReturnTo, useLoginPrompt } from '.'
+import { fetchMe, peekReturnTo, startLogin, takeReturnTo, useLoginPrompt, useMe } from '.'
 
 const member = { id: 1, nickname: '디자인하는하루', bio: null, profileImageUrl: null, role: 'MEMBER', status: 'ACTIVE', onboarded: true }
 
 function Page() {
   const requestLogin = useLoginPrompt()
-  return <button type="button" onClick={() => requestLogin('좋아요를 누르려면 로그인해 주세요')}>좋아요</button>
+  const { data: viewer } = useMe()
+  return viewer ? <p>회원 기능</p> : <button type="button" onClick={() => requestLogin('좋아요를 누르려면 로그인해 주세요')}>좋아요</button>
 }
 
 const routes = [
@@ -18,6 +19,8 @@ const routes = [
     children: [
       { path: '/', element: <h1>홈</h1> },
       { path: '/posts/:id', element: <Page /> },
+      { path: '/write', handle: 'member', element: <h1>글쓰기</h1> },
+      { path: '/guide/:doc', element: <h1>안내 문서</h1> },
       { path: '/onboarding', element: <h1>온보딩</h1> },
       { path: '/login', element: <h1>로그인 화면</h1> },
     ],
@@ -66,12 +69,40 @@ describe('공통 레이아웃의 로그인 처리', () => {
     expect(like).toHaveFocus()
   })
 
-  it('온보딩을 마치지 않은 회원은 온보딩으로 보낸다', async () => {
+  const pendingMember = () => Response.json({ ...member, nickname: null, onboarded: false })
+
+  it('가입 전 공개 글은 읽을 수 있고 쓰기 동작을 누르면 온보딩으로 간다', async () => {
     mockApi((url) => {
-      if (url.pathname === '/api/v1/auth/me') return Response.json({ ...member, nickname: null, onboarded: false })
+      if (url.pathname === '/api/v1/auth/me') return pendingMember()
     })
     const { router } = renderRoutes(routes, '/posts/3')
+    await userEvent.click(await screen.findByRole('button', { name: '좋아요' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/onboarding'))
+    expect(peekReturnTo()).toBe('/posts/3')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('가입 전 작성 주소는 온보딩으로 보내고 작성할 위치는 남긴다', async () => {
+    mockApi(() => pendingMember())
+    const { router } = renderRoutes(routes, '/write?type=TIP')
+    expect(await screen.findByRole('heading', { name: '온보딩' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/onboarding')
+    expect(peekReturnTo()).toBe('/write?type=TIP')
+  })
+
+  it('첫 로그인은 온보딩으로 보내지만 안내 문서는 직접 열 수 있다', async () => {
+    vi.stubGlobal('location', { assign: vi.fn() })
+    startLogin('kakao', '/posts/3')
+    mockApi(() => pendingMember())
+    const { router } = renderRoutes(routes, '/')
+    expect(await screen.findByRole('heading', { name: '온보딩' })).toBeInTheDocument()
+    for (const doc of ['terms', 'privacy', 'license']) {
+      await router.navigate('/guide/' + doc)
+      expect(await screen.findByRole('heading', { name: '안내 문서' })).toBeInTheDocument()
+    }
+    await router.navigate('/')
+    expect(await screen.findByRole('heading', { name: '홈' })).toBeInTheDocument()
+    expect(peekReturnTo()).toBe('/posts/3')
   })
 
   it('로그인한 회원은 맡겨 둔 위치로 돌아가고 알림 수를 메뉴에 보여 준다', async () => {
