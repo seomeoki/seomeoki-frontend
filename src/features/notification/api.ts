@@ -9,7 +9,7 @@ export type Notification = {
   id: number
   type: NotificationType
   actor: Author | null
-  targetType: 'POST' | 'COMMENT' | 'WIKI' | 'USER'
+  targetType: 'POST' | 'COMMENT' | 'WIKI' | 'USER' | 'AGENT'
   targetId: number
   message?: string | null
   read: boolean

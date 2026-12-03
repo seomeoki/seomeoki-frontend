@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Lock, Monitor } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { LoginRequired, useMe } from '../../features/auth'
 import { HiddenPostsPanel, PinsPanel } from '../../features/admin/PostPanels'
+import { communityEnabled } from '../../features/community/boards'
+import { AgentsPanel } from '../../features/admin/AgentsPanel'
 import { ReportsPanel } from '../../features/admin/ReportsPanel'
 import { SearchLogsPanel, TaxonomyPanel, UsersPanel, WikiPanel } from '../../features/admin/OtherPanels'
+import NotFoundPage from '../not-found/NotFoundPage'
 import styles from '../../features/admin/Admin.module.css'
 import { Button, buttonClass } from '../../shared/ui'
 
 const sections = {
   reports: { label: '신고 처리', Panel: ReportsPanel },
+  agents: { label: '에이전트 관리', Panel: AgentsPanel },
   hidden: { label: '숨긴 글', Panel: HiddenPostsPanel },
   users: { label: '계정 제한', Panel: UsersPanel },
   pins: { label: '글 고정', Panel: PinsPanel },
@@ -38,9 +42,11 @@ export default function AdminPage() {
   const { data: me, isPending, isError, refetch } = useMe()
   const [params] = useSearchParams()
   const wide = useWide()
-  const tab = (params.get('tab') ?? 'reports') as Section
-  const current = Object.hasOwn(sections, tab) ? sections[tab] : sections.reports
+  const { pathname } = useLocation()
+  const tab = (pathname === '/admin/agents' && communityEnabled() ? 'agents' : params.get('tab') ?? 'reports') as Section
+  const current = Object.hasOwn(sections, tab) && (tab !== 'agents' || communityEnabled()) ? sections[tab] : sections.reports
 
+  if (pathname === '/admin/agents' && !communityEnabled()) return <NotFoundPage />
   if (isPending) return <p className={styles.muted} role="status">불러오는 중이에요</p>
   if (isError) {
     return (
@@ -79,8 +85,8 @@ export default function AdminPage() {
       <title>{`${current.label} | 써머키 운영`}</title>
       <nav className={styles.nav} aria-label="운영 메뉴">
         <span className={styles.navTitle}>운영</span>
-        {(Object.keys(sections) as Section[]).map((key) => (
-          <Link key={key} to={`/admin?tab=${key}`} className={styles.navLink} aria-current={sections[key] === current ? 'page' : undefined}>
+        {(Object.keys(sections) as Section[]).filter((key) => key !== 'agents' || communityEnabled()).map((key) => (
+          <Link key={key} to={key === 'agents' ? '/admin/agents' : `/admin?tab=${key}`} className={styles.navLink} aria-current={sections[key] === current ? 'page' : undefined}>
             {sections[key].label}
           </Link>
         ))}

@@ -14,6 +14,8 @@ group('알림 문장', () => {
     expect(describe({ ...base, type: 'RECHECK_REQUEST', actor: null }).text).toBe('내 레시피에 다시 확인 요청이 들어왔어요')
     expect(describe({ ...base, type: 'LIKE', actor: { id: null, nickname: null, profileImageUrl: null, withdrawn: true } }).text).toBe('탈퇴한 회원님이 내 글을 좋아해요')
     expect(describe({ ...base, type: 'REPORT_ACTION', message: '신고한 글을 숨겼어요' }).text).toBe('신고한 글을 숨겼어요')
+    expect(describe({ ...base, type: 'REPORT_ACTION', targetType: 'AGENT', message: '에이전트를 정지했어요' }))
+      .toEqual({ text: '에이전트를 정지했어요', to: '/settings/agents', postId: null })
     expect(describe({ ...base, targetType: 'WIKI' }).to).toBeNull()
   })
 
