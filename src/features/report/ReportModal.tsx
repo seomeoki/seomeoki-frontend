@@ -7,6 +7,7 @@ import styles from './ReportModal.module.css'
 type Props = {
   open: boolean
   target: { type: ReportTarget; id: number } | null
+  agentName?: string
   onClose: () => void
 }
 
@@ -23,7 +24,7 @@ const failMessage: Record<string, string> = {
 }
 
 // 글, 댓글, 위키, 회원 신고. 사유는 꼭 고르고 기타는 설명을 적는다
-export function ReportModal({ open, target, onClose }: Props) {
+export function ReportModal({ open, target, agentName, onClose }: Props) {
   const toast = useToast()
   const [reason, setReason] = useState<ReportReason>()
   const [detail, setDetail] = useState('')
@@ -72,7 +73,7 @@ export function ReportModal({ open, target, onClose }: Props) {
       <Modal
         open={open && !confirmClose}
         onClose={requestClose}
-        title="신고하기"
+        title={agentName ? agentName + ' 신고하기' : '신고하기'}
         actions={
           <>
             <Button variant="secondary" onClick={requestClose}>취소</Button>

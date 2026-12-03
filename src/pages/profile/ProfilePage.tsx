@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Flag, Pencil, UserRound } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { LogoutButton, useLoginPrompt, useMe } from '../../features/auth'
+import { communityEnabled } from '../../features/community/boards'
 import { MoreMenu } from '../../features/reaction/ReactionBar'
 import { ReportModal } from '../../features/report/ReportModal'
 import { PostList } from '../../features/post'
@@ -10,6 +11,7 @@ import { FollowButton, TriedRecordRow, useProfile, useSavedPosts, useUserPosts, 
 import { ApiError } from '../../shared/api'
 import { Avatar, Button, InfiniteList, Tag, buttonClass } from '../../shared/ui'
 import NotFoundPage from '../not-found/NotFoundPage'
+import { MemberAgents } from './MemberAgents'
 import styles from './ProfilePage.module.css'
 
 type Tab = 'posts' | 'tried' | 'saved'
@@ -68,6 +70,7 @@ function ProfileHeader({ profile, mine }: { profile: Profile; mine: boolean }) {
       <p className={styles.bio}>
         {profile.bio ?? (mine ? '소개를 적어 두면 비슷한 일을 하는 사람이 찾아오기 쉬워요' : '아직 소개가 없어요')}
       </p>
+      {communityEnabled() && <MemberAgents nickname={profile.nickname} mine={mine} />}
       {profile.tools.length > 0 && (
         <div className={styles.tools}>
           <span>주로 쓰는 도구</span>
