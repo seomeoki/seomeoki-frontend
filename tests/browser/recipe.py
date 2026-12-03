@@ -19,7 +19,7 @@ def publish(page):
     return post
 
 
-def create_recipe(page, origin, title, design=False):
+def create_recipe(page, origin, title, design=False, result_link=None):
     page.goto(origin + "/write?type=RECIPE")
     page.get_by_label("제목", exact=True).fill(title)
     page.get_by_label("한 줄 소개").fill("처음 소개")
@@ -33,6 +33,8 @@ def create_recipe(page, origin, title, design=False):
         page.get_by_label("개발 단계 (선택)").select_option(label="디자인")
     page.get_by_label("프롬프트", exact=True).fill("한 줄로 요약해 주세요")
     page.get_by_label("결과 글 (선택)").fill("검증 결과")
+    if result_link:
+        page.get_by_label("결과 링크 (선택)").fill(result_link)
     return publish(page)
 
 
@@ -99,3 +101,23 @@ def freshness(page, origin):
     page.goto(f"{origin}/posts/{story['id']}/edit")
     expect(page.get_by_role("heading", name="이야기 고치기")).to_be_visible()
     expect(note).to_have_count(0)
+
+def result_link(page, origin):
+    address = "http://127.0.0.1:8080/robots.txt"
+    post = create_recipe(page, origin, "결과 링크 검증", result_link=address)
+    assert post["recipe"]["resultLink"] == address
+    page.reload()
+    link = page.get_by_role("link", name=address)
+    link.focus()
+    link.press("Enter")
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_text(address, exact=True)).to_be_visible()
+    dialog.get_by_role("button", name="취소").click()
+    expect(dialog).to_have_count(0)
+    expect(link).to_be_focused()
+    link.press("Enter")
+    with page.context.expect_page() as opened:
+        dialog.get_by_role("button", name="이동하기").click()
+    opened.value.wait_for_url(address)
+    assert page.url == f"{origin}/posts/{post['id']}"
+    opened.value.close()
