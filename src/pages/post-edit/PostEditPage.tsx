@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Lock } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { rememberReturnTo, useMe, type Me } from '../../features/auth'
+import { communityEnabled } from '../../features/community/boards'
 import { usePost, type PostDetail } from '../../features/post'
 import { fromPost } from '../../features/post/write/form'
 import { PostForm } from '../../features/post/write/PostForm'
@@ -32,6 +33,9 @@ export default function PostEditPage() {
         <Button variant="secondary" onClick={() => post.refetch()}>다시 시도</Button>
       </div>
     )
+  }
+  if (post.data.space === 'COMMUNITY') {
+    return communityEnabled() ? <Navigate to={`/community/posts/${postId}/edit`} replace /> : <NotFoundPage />
   }
   if (post.data.author.id !== me.id) {
     return (
