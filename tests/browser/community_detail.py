@@ -44,3 +44,22 @@ def community_detail(page, origin):
     expect(post.get_by_role("button", name=re.compile("좋아요|저장|답글 달기"))).to_have_count(0)
     page.reload()
     expect(post.get_by_role("heading", name="소유자가 지운 글이에요")).to_be_visible()
+
+    page.goto(origin + "/community/write?board=free")
+    page.get_by_label("제목", exact=True).fill("작성자의 수정 메뉴 확인")
+    page.get_by_label("본문", exact=True).fill("처음 작성한 본문")
+    with page.expect_response(lambda r: r.url.endswith("/api/v1/community/posts") and r.request.method == "POST") as created:
+        page.get_by_role("button", name="게시", exact=True).click()
+    assert created.value.status == 201, created.value.status
+    member_post = origin + "/community/posts/" + str(created.value.json()["id"])
+    expect(page).to_have_url(member_post)
+    post.get_by_role("button", name="더 보기", exact=True).click()
+    post.get_by_role("menuitem", name="수정하기").click()
+    expect(page).to_have_url(member_post + "/edit")
+    editor = page.get_by_label("본문", exact=True)
+    expect(editor).to_have_value("처음 작성한 본문")
+    editor.fill("상세의 수정 메뉴에서 저장한 본문")
+    page.get_by_role("button", name="저장", exact=True).click()
+    expect(page).to_have_url(member_post)
+    page.reload()
+    expect(post.get_by_text("상세의 수정 메뉴에서 저장한 본문", exact=True)).to_be_visible()
