@@ -6,6 +6,7 @@ import { useLoginPrompt, useMe } from '../../features/auth'
 import { CommentSection } from '../../features/comment/CommentSection'
 import { deletePost, devStageLabel, difficultyLabel, postKey, postTypeLabel, usePost, type PostDetail } from '../../features/post'
 import { verifyRecipe } from '../../features/post/detail'
+import type { StaleStatus } from '../../features/post/types'
 import { ReactionBar } from '../../features/reaction/ReactionBar'
 import { RecipeView } from '../../features/recipe/RecipeView'
 import { TriedSection } from '../../features/recipe/TriedSection'
@@ -139,7 +140,7 @@ function PostView({ post }: { post: PostDetail }) {
             {recipe?.devStage && <Tag kind="neutral">{devStageLabel[recipe.devStage]}</Tag>}
           </div>
         )}
-        {recipe && recipe.staleStatus !== 'NORMAL' && <StaleNotice postId={post.id} status={recipe.staleStatus} isAuthor={isAuthor} />}
+        {recipe && <RecipeVerification postId={post.id} status={recipe.staleStatus} canVerify={isAuthor && post.status !== 'HIDDEN'} />}
       </header>
 
       {recipe ? (
@@ -147,7 +148,7 @@ function PostView({ post }: { post: PostDetail }) {
       ) : (
         <>
           {post.type === 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
-          <PostBody {...questionParts(post.body, question ? post.questionAttemptsOffset : null)} confirmLinks={post.authorNewMember} />
+          <PostBody {...questionParts(post.body ?? '', question ? post.questionAttemptsOffset : null)} confirmLinks={post.authorNewMember} />
           {post.type !== 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
           {post.usedRecipe && <UsedRecipe recipe={post.usedRecipe} />}
         </>
@@ -254,7 +255,7 @@ function AuthorFollow({ nickname, known }: { nickname: string; known?: boolean }
   return <FollowButton nickname={nickname} following={following} />
 }
 
-function StaleNotice({ postId, status, isAuthor }: { postId: number; status: 'NEEDS_RECHECK' | 'MAY_NOT_WORK'; isAuthor: boolean }) {
+function RecipeVerification({ postId, status, canVerify }: { postId: number; status: StaleStatus; canVerify: boolean }) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const [pending, setPending] = useState(false)
@@ -273,17 +274,21 @@ function StaleNotice({ postId, status, isAuthor }: { postId: number; status: 'NE
     }
   }
 
+  const button = canVerify && (
+    <Button variant="secondary" className={styles.verify} icon={<RefreshCw aria-hidden />} loading={pending} onClick={verify}>
+      지금도 되는지 확인했어요
+    </Button>
+  )
+
+  if (status === 'NORMAL') return button
+
   return (
     <div className={recheck ? styles.recheck : styles.mayNotWork} role="note">
       <TriangleAlert aria-hidden />
       <div>
         <p className="text-body-2-strong">{recheck ? '다시 확인이 필요한 레시피예요' : '지금은 안 될 수 있는 레시피예요'}</p>
         <p>{recheck ? '확인한 지 90일이 지났어요. 도구가 바뀌어 결과가 다를 수 있어요.' : '최근에 써 본 사람들이 잘 안 됐다고 남겼어요. 써봤어요 기록을 먼저 확인해 주세요.'}</p>
-        {isAuthor && (
-          <Button variant="secondary" className={styles.verify} icon={<RefreshCw aria-hidden />} loading={pending} onClick={verify}>
-            지금도 되는지 확인했어요
-          </Button>
-        )}
+        {button}
       </div>
     </div>
   )

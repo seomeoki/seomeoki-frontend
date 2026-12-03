@@ -84,7 +84,7 @@ export function ReactionBar({ post, role, onEdit, onDelete, onReport }: Props) {
             : [{ label: '신고하기', icon: <Flag aria-hidden />, onSelect: onReport, danger: true }]),
         ]}
       />
-      <ShareSheet open={sharing} title={post.title || post.body.slice(0, 60)} url={postUrl(post.id)} onClose={() => setSharing(false)} />
+      <ShareSheet open={sharing} title={post.title || post.body?.slice(0, 60) || '써머키 글'} url={postUrl(post.id)} onClose={() => setSharing(false)} />
     </div>
   )
 }

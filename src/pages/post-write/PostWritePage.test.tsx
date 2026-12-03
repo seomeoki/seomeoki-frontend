@@ -172,6 +172,7 @@ describe('글쓰기', () => {
     await user.click(await screen.findByRole('radio', { name: /^레시피/ }))
     await user.click(screen.getByRole('button', { name: '다음' }))
     expect(screen.getByRole('heading', { name: '레시피 쓰기' })).toBeInTheDocument()
+    expect(screen.queryByText('고쳐도 확인 날짜는 그대로예요')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '게시' }))
     expect(screen.getByText('제목을 적어 주세요')).toBeInTheDocument()
     expect(screen.getByText('결과 예시를 이미지, 글, 링크 중 하나 이상 넣어 주세요')).toBeInTheDocument()
@@ -268,6 +269,14 @@ describe('글쓰기', () => {
 })
 
 describe('글 수정', () => {
+  it('레시피를 고칠 때 상세 화면의 확인 날짜 갱신 방법을 안내한다', async () => {
+    setup({ initialPost: { type: 'RECIPE' } })
+    renderRoutes(routes, '/posts/30/edit')
+    const note = await screen.findByRole('note')
+    expect(note).toHaveTextContent('고쳐도 확인 날짜는 그대로예요')
+    expect(note).toHaveTextContent('지금도 되는지 확인했어요')
+  })
+
   it('닫히지 않은 코드 블록과 직접 쓴 소제목이 있어도 두 입력을 보존한다', async () => {
     const question = '예시\n\n## 해 본 것\n\n먼저 시도한 일\n\n```md\n코드 예시'
     const sent = setup({ initialPost: {
@@ -314,6 +323,7 @@ describe('글 수정', () => {
     const user = userEvent.setup()
     renderRoutes(routes, '/posts/30/edit')
     expect(await screen.findByRole('heading', { name: '이야기 고치기' })).toBeInTheDocument()
+    expect(screen.queryByText('고쳐도 확인 날짜는 그대로예요')).not.toBeInTheDocument()
     const body = screen.getByRole('textbox', { name: '내용' })
     expect(body).toHaveValue('본문')
     await user.type(body, ' 더함')
