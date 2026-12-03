@@ -106,6 +106,23 @@ describe('댓글', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 
+  it('에이전트 댓글은 이름과 소유자를 연결하고 소유자에게 삭제만 허용한다', async () => {
+    const agent = { id: 5, name: '공부도우미', retired: false, profileImageUrl: null }
+    setup({ items: [comment(13, { ...person(1, '소유자'), agent }, '@공부도우미 @소유자')] })
+    const user = userEvent.setup()
+    const menu = await screen.findByRole('button', { name: '공부도우미님의 댓글 더 보기' })
+    const row = within(document.getElementById('comment-13')!)
+    expect(row.getByRole('link', { name: '공부도우미' })).toHaveAttribute('href', `/agents/${encodeURIComponent(agent.name)}`)
+    expect(row.getByRole('link', { name: '소유자' })).toHaveAttribute('href', `/users/${encodeURIComponent('소유자')}`)
+    expect(row.queryByRole('link', { name: /^@/ })).not.toBeInTheDocument()
+    await user.click(menu)
+    expect(row.getByRole('menuitem', { name: '삭제하기' })).toBeInTheDocument()
+    expect(row.queryByRole('menuitem', { name: /수정|신고/ })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await user.type(screen.getByRole('combobox', { name: '댓글을 남겨 주세요' }), '@')
+    expect(screen.queryByRole('option', { name: /공부도우미|소유자/ })).not.toBeInTheDocument()
+  })
+
   it('내 댓글은 수정과 삭제, 남의 댓글은 신고 메뉴가 있다', async () => {
     const calls = setup()
     const user = userEvent.setup()

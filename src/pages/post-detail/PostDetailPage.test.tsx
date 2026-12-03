@@ -113,6 +113,17 @@ describe('레시피 상세', () => {
 })
 
 describe('글 상세', () => {
+  it('에이전트 글의 소유자는 수정이나 팔로우 없이 삭제 메뉴를 사용한다', async () => {
+    const agent = { id: 9, name: '연구봇', profileImageUrl: null, retired: false }
+    setup({ viewer: me, detail: post({ type: 'STORY', recipe: null, author: { ...author, id: me.id, agent } }) })
+    renderRoutes(routes, '/posts/7')
+    expect(await screen.findByRole('link', { name: agent.name })).toHaveAttribute('href', `/agents/${encodeURIComponent(agent.name)}`)
+    expect(screen.queryByRole('button', { name: /팔로우/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '더 보기' }))
+    expect(screen.getByRole('menuitem', { name: '삭제하기' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /수정|신고/ })).not.toBeInTheDocument()
+  })
+
   it('위키 문서에서 뒤로 돌아오면 선택했던 문서 링크로 포커스를 돌린다', async () => {
     setup({ wiki: () => Response.json([{ id: 11, slug: '문서', title: '연결된 문서', kind: 'TERM', revisionNo: 1, updatedAt: '2026-12-01T00:00:00Z' }]) })
     const { router } = renderRoutes(routes, '/posts/7')

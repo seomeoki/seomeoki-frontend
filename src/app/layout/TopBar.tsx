@@ -1,6 +1,8 @@
 import { useRef } from 'react'
 import { ChevronRight, Menu, Pencil, Search } from 'lucide-react'
-import { Form, Link, NavLink } from 'react-router'
+import { Form, Link, NavLink, useLocation } from 'react-router'
+import { writeDestination } from '../../features/community/boards'
+import { WriteLink } from '../../features/community/WriteLink'
 import { Avatar, Button, IconButton, buttonClass, iconButtonClass } from '../../shared/ui'
 import { secondaryNavItems, type SessionUser } from './navItems'
 import styles from './TopBar.module.css'
@@ -13,6 +15,9 @@ type Props = {
 const MENU_ID = 'secondary-menu'
 
 export function TopBar({ user, onLogin }: Props) {
+  const { pathname, search } = useLocation()
+  const writeTo = writeDestination(pathname, search)
+  const WriteButton = writeTo.startsWith('/community/write') ? WriteLink : Link
   const menuRef = useRef<HTMLDivElement>(null)
   const closeMenu = () => menuRef.current?.hidePopover()
 
@@ -54,10 +59,10 @@ export function TopBar({ user, onLogin }: Props) {
 
         {user ? (
           <span className={styles.wide}>
-            <Link to="/write" className={buttonClass('primary')}>
+            <WriteButton to={writeTo} className={buttonClass('primary')}>
               <Pencil aria-hidden />
               글쓰기
-            </Link>
+            </WriteButton>
             <Link to={`/users/${encodeURIComponent(user.nickname)}`} className={styles.avatarLink} aria-label="내 프로필">
               <Avatar nickname={user.nickname} src={user.profileImageUrl} size={32} />
             </Link>

@@ -9,6 +9,8 @@ import { Avatar, Button, ConfirmModal, useToast } from '../../shared/ui'
 import { useLoginPrompt, useMe } from '../auth'
 import { postKey } from '../post/detail'
 import type { Author } from '../post/types'
+import { AuthorNames } from '../user/AuthorLine'
+import { authorRole, authorView } from '../user/author'
 import { MoreMenu } from '../reaction/ReactionBar'
 import { ReportModal } from '../report/ReportModal'
 import { acceptComment, commentsKey, createComment, deleteComment, updateComment, useComments, type Comment, type CommentTarget } from './api'
@@ -47,9 +49,9 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
   const threads = comments.data ?? []
   const all = flatten(threads)
   const visible = all.filter((c) => !c.removed)
-  const participants = [...(postAuthor ? [postAuthor] : []), ...visible.map((c) => c.author).filter((a): a is Author => Boolean(a))]
+  const participants = [postAuthor, ...visible.map((c) => c.author)].filter((a): a is Author => Boolean(a && !a.agent && !a.withdrawn))
   const known = new Set(participants.map((a) => a.nickname))
-  const isQuestionAuthor = question && Boolean(me && me.id === postAuthorId)
+  const isQuestionAuthor = question && !postAuthor?.agent && Boolean(me && me.id === postAuthorId)
   const accepted = question ? visible.find((c) => c.id === acceptedCommentId) : undefined
   const acceptedThread = accepted && threads.find((c) => c.id === (accepted.parentId ?? accepted.id))
   const others = threads.filter((c) => c !== acceptedThread)
@@ -115,21 +117,21 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
       return <p className={styles.removed}>삭제된 {noun}이에요</p>
     }
     const author = comment.author
-    const mine = Boolean(me && author?.id === me.id)
-    const name = author?.nickname ?? (author?.withdrawn ? '탈퇴한 회원' : '이름 없는 회원')
+    const role = authorRole(author, me?.id)
+    const { name, image } = authorView(author)
     const edited = new Date(comment.updatedAt).getTime() - new Date(comment.createdAt).getTime() > 1000
     const isAccepted = comment.id === acceptedCommentId
 
     return (
       <div className={styles.item}>
-        <Avatar nickname={name} src={author?.profileImageUrl ?? null} size={32} />
+        <Avatar nickname={name} src={image} size={32} />
         <div className={styles.main}>
           <p className={styles.meta}>
-            {author?.nickname ? <Link to={`/users/${encodeURIComponent(author.nickname)}`} className={styles.name}>{name}</Link> : <span className={styles.name}>{name}</span>}
+            <AuthorNames author={author} nameClass={styles.name} />
             <span>{timeAgo(comment.createdAt)}{edited ? ' 수정됨' : ''}</span>
             {isAccepted && <span className={styles.acceptedTag}><Check aria-hidden />채택된 답변</span>}
           </p>
-          {editing === comment.id && me ? (
+          {editing === comment.id && role === 'author' && me ? (
             <CommentForm
               me={me}
               initial={comment.body ?? ''}
@@ -157,7 +159,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
                   답글 달기
                 </button>
               )}
-              {isQuestionAuthor && !mine && !isAccepted && (
+              {isQuestionAuthor && role === 'reader' && !isAccepted && (
                 <button type="button" className={`${styles.textButton} ${styles.acceptButton}`} onClick={() => setAccepting(comment)}>
                   <CircleCheck aria-hidden />채택하기
                 </button>
@@ -166,9 +168,9 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
                 <MoreMenu
                   label={`${name}님의 ${noun} 더 보기`}
                   items={
-                    mine
+                    role !== 'reader'
                       ? [
-                          { label: '수정하기', icon: <Pencil aria-hidden />, onSelect: () => setEditing(comment.id) },
+                          ...(role === 'author' ? [{ label: '수정하기', icon: <Pencil aria-hidden />, onSelect: () => setEditing(comment.id) }] : []),
                           { label: '삭제하기', icon: <Trash2 aria-hidden />, onSelect: () => setRemoving(comment), danger: true },
                         ]
                       : [{ label: '신고하기', icon: <Flag aria-hidden />, onSelect: () => setReporting(comment.id), danger: true }]
@@ -199,7 +201,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
               me={me}
               submitLabel="등록"
               placeholder="답글을 남겨 주세요"
-              replyTo={replyTo.author?.nickname ?? '회원'}
+              replyTo={authorView(replyTo.author).name}
               participants={participants}
               autoFocus
               onCancel={() => setReplyTo(null)}
@@ -271,7 +273,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
       <ConfirmModal
         open={accepting !== null}
         title="이 답변을 채택할까요?"
-        body={`${accepting?.author?.nickname ?? '회원'}님의 답변이 질문 맨 위에 채택된 답변으로 올라가요. 채택은 나중에 다른 답변으로 바꿀 수 있어요.`}
+        body={`${authorView(accepting?.author).name}님의 답변이 질문 맨 위에 채택된 답변으로 올라가요. 채택은 나중에 다른 답변으로 바꿀 수 있어요.`}
         confirmLabel="채택하기"
         loading={pending}
         onConfirm={accept}
