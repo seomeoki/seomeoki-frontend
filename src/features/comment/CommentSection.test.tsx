@@ -17,9 +17,9 @@ const list = [
   comment(13, person(1, '나'), '내 댓글이에요'),
 ]
 
-type Options = { viewer?: object | null; question?: boolean; acceptedCommentId?: number | null; create?: (body: Record<string, unknown>) => Response }
+type Options = { viewer?: object | null; question?: boolean; acceptedCommentId?: number | null; items?: typeof list; create?: (body: Record<string, unknown>) => Response }
 
-function setup({ viewer = me, question = false, acceptedCommentId = null, create }: Options = {}) {
+function setup({ viewer = me, question = false, acceptedCommentId = null, items = list, create }: Options = {}) {
   const calls: string[] = []
   mockApi(async (url, init) => {
     const path = url.pathname.replace('/api/v1', '')
@@ -27,7 +27,7 @@ function setup({ viewer = me, question = false, acceptedCommentId = null, create
     if (method !== 'GET') calls.push(`${method} ${path} ${init.body ?? ''}`)
     if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
     if (path === '/notifications/unread-count') return Response.json({ count: 0 })
-    if (path === '/posts/7/comments' && method === 'GET') return Response.json(list)
+    if (path === '/posts/7/comments' && method === 'GET') return Response.json(items)
     if (path === '/posts/7/comments') return create ? create(JSON.parse(String(init.body))) : Response.json(comment(20, me, 'x'), { status: 201 })
     if (path.startsWith('/comments/') || path === '/posts/7/accepted-comment') return new Response(null, { status: 204 })
     if (path === '/users') return Response.json([])
@@ -122,6 +122,32 @@ describe('댓글', () => {
     expect(await screen.findByRole('heading', { name: '채택된 답변' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '다른 답변 2' })).toBeInTheDocument()
     expect(screen.getByText('채택된 답변', { selector: 'span' })).toBeInTheDocument()
+  })
+
+  it('채택한 답변에서 기존 답글을 읽고 같은 대화에 새 답글을 쓴다', async () => {
+    const answer = comment(12, person(2, '하루한단원'), '답변이에요', {
+      replies: [comment(14, me, '먼저 남긴 답글', { parentId: 12 })],
+    })
+    const calls = setup({ question: true, acceptedCommentId: 12, items: [answer, list[2]] })
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { name: '채택된 답변' })
+    const anchor = document.getElementById('comment-12')!
+    expect(document.getElementById('comment-14')).toHaveTextContent('먼저 남긴 답글')
+    expect(screen.getByRole('heading', { name: '다른 답변 1' })).toBeInTheDocument()
+    await user.click(within(anchor).getByRole('button', { name: '답글 달기' }))
+    const input = screen.getByRole('combobox', { name: '답글을 남겨 주세요' })
+    expect(input).toHaveFocus()
+    await user.type(input, '새 답글')
+    await user.click(within(input.closest('form')!).getByRole('button', { name: '등록' }))
+    await waitFor(() => expect(calls).toContain('POST /posts/7/comments {"body":"새 답글","parentId":12}'))
+  })
+
+  it('답글이 채택되면 원래 대화를 한 번만 보여 주고 해당 댓글 주소를 유지한다', async () => {
+    setup({ question: true, acceptedCommentId: 11 })
+    await screen.findByRole('heading', { name: '채택된 답변' })
+    expect(screen.getByText('삭제된 답변이에요')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: '@하루한단원' })).toHaveLength(1)
+    expect(document.getElementById('comment-11')).toHaveTextContent('채택된 답변')
   })
 
   it('방문자는 입력창 대신 로그인 안내를 누른다', async () => {

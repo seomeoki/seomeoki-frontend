@@ -64,6 +64,14 @@ const apiPath = (slug: string) => `/wiki/${encodeURIComponent(slug)}`
 
 export const wikiKey = (slug: string) => ['wiki', slug] as const
 
+export function usePostWiki(postId: number) {
+  return useQuery({
+    queryKey: ['post-wiki', postId],
+    queryFn: ({ signal }) => api<WikiSummary[]>(`/posts/${postId}/wiki`, { signal }),
+    staleTime: 0,
+  })
+}
+
 function useCursor<T>(key: readonly unknown[], path: string, query: Record<string, string | undefined> = {}, size = 20) {
   return useInfiniteQuery({
     queryKey: key,

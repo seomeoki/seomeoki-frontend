@@ -26,7 +26,21 @@
 }
 
 .topic {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
   text-decoration: none;
+}
+
+/* 작성자 이름은 보이는 크기를 두고 누르는 영역만 44로 넓힌다 */
+.authorRow a {
+  position: relative;
+}
+
+.authorRow a::after {
+  content: '';
+  position: absolute;
+  inset: -14px -4px;
 }
 
 .summary {
@@ -96,8 +110,10 @@
 }
 
 .solvedLink {
-  display: inline-block;
-  margin-top: var(--space-8);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  margin-top: var(--space-4);
   font: 600 13px/20px var(--font-sans);
   color: var(--color-text-brand);
 }
@@ -128,6 +144,30 @@
 .usedRecipe:hover {
   background: var(--color-bg-subtle);
 }
+
+.relatedWiki {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.relatedWiki p { color: var(--color-text-secondary); }
+.relatedWiki ul { list-style: none; margin: 0; padding: 0; }
+.relatedWiki button, .wikiHome { justify-self: start; }
+
+.relatedWiki a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--size-touch-min);
+  color: var(--color-text-brand);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.relatedWiki li a { justify-content: space-between; border-bottom: 1px solid var(--color-border-default); }
+.relatedWiki a:hover { text-decoration: underline; }
+.relatedWiki svg { flex: none; width: var(--size-icon-sm); height: var(--size-icon-sm); color: var(--color-icon-secondary); }
+.wikiHome { font: 600 13px/20px var(--font-sans); }
 
 .freeTags {
   display: flex;
