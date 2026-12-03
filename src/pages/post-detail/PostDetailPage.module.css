@@ -106,6 +106,10 @@
 }
 
 .verify {
+  align-self: flex-start;
+}
+
+:is(.recheck, .mayNotWork) .verify {
   margin-top: var(--space-12);
 }
 

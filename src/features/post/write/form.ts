@@ -51,7 +51,7 @@ export function fromPost(post: PostDetail): PostForm {
   return {
     type: post.type,
     title: post.title ?? '',
-    ...(post.type === 'QUESTION' ? questionParts(post.body, post.questionAttemptsOffset) : { body: post.body }),
+    ...(post.type === 'QUESTION' ? questionParts(post.body ?? '', post.questionAttemptsOffset) : { body: post.body ?? '' }),
     topicId: post.topicId,
     tools: post.tools.map((t) => ({ toolId: t.id, modelName: t.modelName ?? '' })),
     tags: post.tags,
