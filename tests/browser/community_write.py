@@ -1,4 +1,4 @@
-from base64 import b64decode
+from base64 import b64decode, b64encode
 from urllib.parse import urljoin
 from uuid import uuid4
 
@@ -35,7 +35,7 @@ def community_write(page, origin):
     file_input = page.locator("input[type=file]")
     file_input.set_input_files({"name": "첨부.txt", "mimeType": "text/plain", "buffer": b"sample"})
     page.get_by_role("button", name="첨부.txt 빼기").click()
-    png = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+XbNcAAAAASUVORK5CYII=")
+    png = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQaggAAAGiAOts7qhUAAAAAElFTkSuQmCC")
     file_input.set_input_files({"name": "첨부.png", "mimeType": "image/png", "buffer": png})
     expect(page.get_by_role("button", name="이미지 1 빼기")).to_be_visible()
     page.get_by_role("tab", name="미리보기").click()
@@ -78,7 +78,21 @@ def community_write(page, origin):
     persisted = page.request.get(api + "/posts/" + str(post_id))
     assert persisted.ok and persisted.json()["body"] == body + " 수정"
     assert persisted.json()["board"] == "AI_DEV" and len(persisted.json()["imageUrls"]) == 1
-    assert page.request.get(urljoin(origin, persisted.json()["imageUrls"][0])).body() == png
+    photo = page.request.get(urljoin(origin, persisted.json()["imageUrls"][0]))
+    assert photo.ok
+    data_url = "data:" + photo.headers["content-type"].split(";")[0] + ";base64," + b64encode(photo.body()).decode()
+    pixels = page.evaluate("""async (url) => {
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        const canvas = document.createElement("canvas")
+        canvas.width = image.naturalWidth
+        canvas.height = image.naturalHeight
+        const context = canvas.getContext("2d")
+        context.drawImage(image, 0, 0)
+        return [canvas.width, canvas.height, ...context.getImageData(0, 0, 1, 1).data]
+    }""", data_url)
+    assert pixels == [1, 1, 26, 128, 80, 255], pixels
 
     other = page.context.browser.new_context(viewport={"width": 390, "height": 844})
     try:

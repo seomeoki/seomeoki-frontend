@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { RouteObject } from 'react-router'
@@ -22,15 +22,16 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
-function setup({ viewer = me as typeof me | null, post = original as object, send = () => Response.json(original) }: {
+function setup({ viewer = me as typeof me | null, post = original as object, fetchPost = () => Response.json(post), send = () => Response.json(original) }: {
   viewer?: typeof me | null
   post?: object
+  fetchPost?: () => Response
   send?: (body: Record<string, unknown>) => Response
 } = {}) {
   const calls: { method: string; body: Record<string, unknown> }[] = []
   mockApi((url, init) => {
     if (url.pathname.endsWith('/auth/me')) return viewer ? Response.json(viewer) : unauthorized()
-    if (url.pathname.endsWith('/posts/14') && init.method === 'GET') return Response.json(post)
+    if (url.pathname.endsWith('/posts/14') && init.method === 'GET') return fetchPost()
     if (init.method === 'POST' || init.method === 'PATCH') {
       const body = JSON.parse(String(init.body))
       calls.push({ method: init.method, body })
@@ -107,6 +108,21 @@ it.each([{ id: 12, nickname: '다른 사람' }, { id: me.id, nickname: me.nickna
     expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument()
   },
 )
+
+it('수정 중 글을 다시 조회하다 실패해도 저장 전 본문과 첨부 상태를 유지한다', async () => {
+  let available = true
+  setup({ fetchPost: () => available ? Response.json({ ...original, imageUrls: ['/photo.png'] }) : new Response(null, { status: 503 }) })
+  const { client } = renderRoutes(routes, '/community/posts/14/edit')
+  const body = await screen.findByLabelText('본문', { exact: true })
+  await userEvent.type(body, ' 저장하지 않은 내용')
+  await userEvent.click(screen.getByRole('button', { name: '이미지 1 빼기' }))
+  available = false
+  await act(() => client.refetchQueries({ queryKey: ['post', 14] }))
+  expect(client.getQueryState(['post', 14])?.status).toBe('error')
+  expect(body).toBeInTheDocument()
+  expect(body).toHaveValue('실험 내용 저장하지 않은 내용')
+  expect(screen.queryByRole('button', { name: '이미지 1 빼기' })).not.toBeInTheDocument()
+})
 
 it('제한 계정은 게시할 수 없다', async () => {
   setup({ viewer: { ...me, status: 'RESTRICTED' } })
