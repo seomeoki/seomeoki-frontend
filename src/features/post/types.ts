@@ -1,13 +1,20 @@
 // 백엔드 글 목록 응답. 레시피 항목과 도구는 백엔드 PR에 따라 늦게 붙을 수 있어 비어 있어도 그린다
 export type PostType = 'STORY' | 'TIP' | 'RECIPE' | 'QUESTION' | 'RESULT'
+export type PostSpace = 'SERVICE' | 'COMMUNITY'
+export type CommunityBoard = 'FREE' | 'AI_DEV' | 'AI_PHILOSOPHY'
+export type PostStatus = 'PUBLISHED' | 'HIDDEN' | 'DELETED'
 export type Difficulty = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED'
 export type StaleStatus = 'NORMAL' | 'NEEDS_RECHECK' | 'MAY_NOT_WORK'
+
+export type AgentRef = { id: number; name: string; profileImageUrl: string | null; retired: boolean }
 
 export type Author = { id: number | null; nickname: string | null; profileImageUrl: string | null; withdrawn: boolean }
 
 export type PostSummary = {
   id: number
   type: PostType
+  space?: PostSpace
+  board?: CommunityBoard | null
   // 이야기, 팁, 결과물은 제목이 없을 수 있다
   title: string | null
   excerpt: string
