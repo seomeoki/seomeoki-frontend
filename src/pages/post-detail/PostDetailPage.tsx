@@ -142,7 +142,7 @@ function PostView({ post }: { post: PostDetail }) {
       </header>
 
       {recipe ? (
-        <RecipeView postId={post.id} recipe={recipe} imageUrls={post.imageUrls} loggedIn={Boolean(me)} />
+        <RecipeView postId={post.id} recipe={recipe} imageUrls={post.imageUrls} loggedIn={Boolean(me)} confirmLinks={post.authorNewMember} />
       ) : (
         <>
           {post.type === 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
