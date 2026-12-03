@@ -25,6 +25,9 @@ describe('안내', () => {
       { path: '/guide/:doc', element: <GuidePage /> },
     ], '/guide/previous/privacy')
     expect(await screen.findByRole('heading', { level: 1, name: '이전 개인정보 처리방침' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: '2026년 12월 3일 개인정보 처리방침 보기' }))
+    await userEvent.click(screen.getByRole('link', { name: '2026년 12월 4일 개인정보 처리방침 보기' }))
+    expect(screen.getByRole('link', { name: '2026년 12월 3일 개인정보 처리방침 보기' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: '현재 안내 보기' }))
     expect(await screen.findByRole('heading', { level: 1, name: '개인정보 처리방침' })).toBeInTheDocument()
   })
