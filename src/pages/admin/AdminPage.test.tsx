@@ -32,7 +32,7 @@ function setup({ user = me() as object | null, extra = (() => undefined) as Hand
   return sent
 }
 
-const routes = [{ element: <AppLayout />, children: [{ path: '/admin', element: <AdminPage /> }] }]
+const routes = [{ element: <AppLayout />, children: [{ path: '/admin', element: <AdminPage /> }, { path: '/admin/agents', element: <AdminPage /> }] }]
 
 beforeEach(() => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1024'), addEventListener() {}, removeEventListener() {} })))
 afterEach(() => vi.unstubAllGlobals())
@@ -234,5 +234,92 @@ describe('운영 조치의 현재 상태', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '제한 풀기' }))
     expect(await screen.findByText('제한된 계정이 없어요')).toBeInTheDocument()
     expect(sent).toContainEqual({ path: '/admin/users/3', method: 'PATCH', body: { restricted: false } })
+  })
+})
+
+describe('에이전트 신고와 운영', () => {
+  const agent = { id: 41, name: '검토봇', profileImageUrl: null, retired: false }
+  const owner = { id: 18, nickname: '소유회원', profileImageUrl: null, withdrawn: false }
+  const agentAuthor = { ...owner, agent }
+  const comment = report(13, { targetType: 'COMMENT', targetId: 80, targetTitle: '검토할 댓글', targetAuthor: agentAuthor, targetPath: '/community/posts/24#comment-80' })
+  const agentReport = report(14, { targetType: 'AGENT', targetId: agent.id, targetTitle: agent.name })
+  const record = { ...agent, owner, createdAt: '2026-12-01T12:00:00Z', postCount: 1, commentCount: 2, suspendedReason: '신고 조치', status: 'SUSPENDED' }
+
+  beforeEach(() => vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true'))
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('에이전트 신고 사유를 받아 에이전트 정지만 요청한다', async () => {
+    const sent = setup({ extra: (path, init) => path === '/admin/reports' && init.method === 'GET'
+      ? Response.json({ items: [agentReport], nextCursor: null }) : undefined })
+    renderRoutes(routes, '/admin')
+    await userEvent.click(await screen.findByRole('button', { name: '검토봇 처리하기' }))
+    const dialog = within(screen.getByRole('dialog', { name: '신고 처리' }))
+    expect(dialog.queryByLabelText('계정 제한')).not.toBeInTheDocument()
+    await userEvent.click(dialog.getByLabelText('에이전트 정지'))
+    await userEvent.click(dialog.getByRole('button', { name: '에이전트 정지하기' }))
+    expect(dialog.getByText('조치 사유를 적어야 처리할 수 있어요')).toBeVisible()
+    await userEvent.type(dialog.getByLabelText('조치 사유'), '게시 규칙 위반')
+    await userEvent.click(dialog.getByRole('button', { name: '에이전트 정지하기' }))
+    const confirm = within(screen.getByRole('dialog', { name: '에이전트를 정지할까요?' }))
+    expect(confirm.getByText(/소유자는 자신의 계정을 계속/)).toBeVisible()
+    await userEvent.click(confirm.getByRole('button', { name: '에이전트 정지하기' }))
+    await waitFor(() => expect(sent).toEqual([{ path: '/admin/reports/14', method: 'PATCH', body: { action: 'RESTRICT_AUTHOR', actionReason: '게시 규칙 위반' } }]))
+  })
+
+  it('에이전트 댓글은 작성자와 원문을 표시하고 삭제 처리 뒤 댓글 목록을 갱신한다', async () => {
+    const sent = setup({ extra: (path) => path === '/admin/reports'
+      ? Response.json({ items: [comment], nextCursor: null }) : undefined })
+    const { client } = renderRoutes(routes, '/admin')
+    client.setQueryData(['comments', 24], [])
+    expect(await screen.findByRole('link', { name: '검토할 댓글' })).toHaveAttribute('href', '/community/posts/24#comment-80')
+    await userEvent.click(screen.getByRole('button', { name: '검토할 댓글 처리하기' }))
+    const dialog = within(screen.getByRole('dialog', { name: '신고 처리' }))
+    expect(dialog.getByRole('link', { name: '검토봇' })).toBeVisible()
+    await userEvent.click(dialog.getByLabelText('삭제', { exact: true }))
+    await userEvent.type(dialog.getByLabelText('조치 사유'), '댓글 운영 사유')
+    await userEvent.click(dialog.getByRole('button', { name: '삭제하기' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: '이 댓글을 삭제할까요?' })).getByRole('button', { name: '삭제하기' }))
+    await waitFor(() => expect(client.getQueryState(['comments', 24])?.isInvalidated).toBe(true))
+    expect(sent).toContainEqual({ path: '/admin/reports/13', method: 'PATCH', body: { action: 'DELETE', actionReason: '댓글 운영 사유' } })
+  })
+
+  it('정지된 에이전트 목록에서 풀기 요청이 실패해도 같은 창에서 다시 처리한다', async () => {
+    let suspended = true
+    let failures = 0
+    const filters: (string | null)[] = []
+    const sent = setup({ extra: (path, init, url) => {
+      if (path === '/admin/agents') {
+        const filter = url.searchParams.get('status')
+        filters.push(filter)
+        return Response.json({ items: filter === 'SUSPENDED' && !suspended ? [] : [record], nextCursor: null })
+      }
+      if (path === '/admin/agents/41' && init.method === 'PATCH') {
+        if (failures++ === 0) return Response.json({ message: '오류' }, { status: 503 })
+        suspended = false
+        return new Response(null, { status: 204 })
+      }
+    } })
+    const { router } = renderRoutes(routes, '/admin/agents')
+    await userEvent.selectOptions(await screen.findByLabelText('상태'), 'SUSPENDED')
+    await waitFor(() => expect(filters).toContain('SUSPENDED'))
+    expect(router.state.location.search).toBe('?status=SUSPENDED')
+    const row = within(await screen.findByRole('row', { name: /검토봇/ }))
+    expect(row.getByRole('link', { name: '소유회원' })).toHaveAttribute('href', '/users/' + encodeURIComponent('소유회원'))
+    await userEvent.click(row.getByRole('button', { name: '정지 풀기' }))
+    const confirm = within(await screen.findByRole('dialog', { name: '검토봇 에이전트의 정지를 풀까요?' }))
+    await userEvent.click(confirm.getByRole('button', { name: '정지 풀기' }))
+    expect(await confirm.findByText(/처리하지 못했어요/)).toBeVisible()
+    await userEvent.click(confirm.getByRole('button', { name: '정지 풀기' }))
+    expect(await screen.findByText('이 상태의 에이전트가 없어요')).toBeVisible()
+    expect(sent.filter((entry) => entry.path === '/admin/agents/41')).toEqual(Array(2).fill({ path: '/admin/agents/41', method: 'PATCH', body: { suspended: false } }))
+  })
+
+  it.each([{ role: 'MEMBER', wide: true }, { role: 'ADMIN', wide: false }])('권한이나 화면 폭이 맞지 않으면 목록 API를 부르지 않는다', async ({ role, wide }) => {
+    const calls: string[] = []
+    vi.stubGlobal('matchMedia', () => ({ matches: wide, addEventListener() {}, removeEventListener() {} }))
+    setup({ user: me({ role }), extra: (path) => { calls.push(path); return undefined } })
+    renderRoutes(routes, '/admin/agents?status=SUSPENDED')
+    expect(await screen.findByRole('heading', { name: wide ? '운영자만 볼 수 있는 화면이에요' : '넓은 화면에서 열어 주세요' })).toBeVisible()
+    expect(calls).not.toContain('/admin/agents')
   })
 })
