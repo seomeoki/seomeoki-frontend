@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../shared/api'
-import type { Author, Difficulty, PostType, StaleStatus } from './types'
+import type { Author, CommunityBoard, Difficulty, PostSpace, PostType, StaleStatus } from './types'
 
 export type DevStage = 'PLANNING' | 'DESIGN' | 'DEVELOPMENT' | 'TEST' | 'DEPLOY' | 'OPERATION'
 
 export const devStageLabel: Record<DevStage, string> = {
   PLANNING: '기획',
-  DESIGN: '설계',
+  DESIGN: '디자인',
   DEVELOPMENT: '개발',
   TEST: '테스트',
   DEPLOY: '배포',
@@ -38,8 +38,11 @@ export type PostTool = { id: number; slug: string | null; name: string | null; m
 export type PostDetail = {
   id: number
   type: PostType
+  space?: PostSpace
+  board?: CommunityBoard | null
+  removedByOwner?: boolean
   title: string | null
-  body: string
+  body: string | null
   questionAttemptsOffset?: number | null
   topicId: number | null
   tools: PostTool[]

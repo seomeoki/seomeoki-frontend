@@ -1,5 +1,5 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { api, type CursorPage } from '../../shared/api'
+import { useQuery } from '@tanstack/react-query'
+import { api, useCursorList } from '../../shared/api'
 import type { Author, PostSummary } from '../post/types'
 import type { TaxonomyItem } from '../topic/api'
 
@@ -42,17 +42,6 @@ export function saveOnboarding(input: OnboardingInput) {
 
 export function setFollow(nickname: string, follow: boolean) {
   return api<void>(`/users/${encodeURIComponent(nickname)}/follow`, { method: follow ? 'PUT' : 'DELETE' })
-}
-
-// 커서 목록을 무한 조회로 부른다
-function useCursorList<T>(key: readonly unknown[], path: string, enabled = true) {
-  return useInfiniteQuery({
-    queryKey: key,
-    queryFn: ({ pageParam, signal }) => api<CursorPage<T>>(path, { query: { cursor: pageParam, size: 20 }, signal }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    enabled,
-  })
 }
 
 const userPath = (nickname: string) => `/users/${encodeURIComponent(nickname)}`

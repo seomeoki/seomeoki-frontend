@@ -16,6 +16,7 @@ const NICKNAME_RULE = '2자에서 20자의 한글, 영문, 숫자, 밑줄만 쓸
 // API 명세의 소개 최대 길이
 const BIO_MAX = 300
 const TOOLS_MAX = 20
+const retryTime = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })
 
 export default function SettingsPage() {
   const { data: me, isPending } = useMe()
@@ -88,7 +89,12 @@ function ProfileForm({ profile }: { profile: Profile }) {
     try {
       setImageUrl(await uploadImage(file))
     } catch (error) {
-      setPhotoError(error instanceof ApiError ? error.message : '사진을 올리지 못했어요')
+      if (error instanceof ApiError && error.status === 429) {
+        const retry = error.retryAt ? `${retryTime.format(error.retryAt)}부터 다시 올릴 수 있어요.` : '잠시 뒤 다시 올려 주세요.'
+        setPhotoError(`사진 업로드 횟수 제한에 도달했어요. ${retry} 바꾼 닉네임과 소개는 지금 저장할 수 있어요.`)
+      } else {
+        setPhotoError(error instanceof ApiError ? error.message : '사진을 올리지 못했어요')
+      }
     } finally {
       setUploading(false)
       if (fileRef.current) fileRef.current.value = ''
