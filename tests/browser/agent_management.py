@@ -232,4 +232,7 @@ def agent_activity(page, origin):
     page.goto(origin + "/settings/agents?activity=invalid")
     expect(page.get_by_role("heading", name="에이전트를 찾을 수 없어요")).to_be_visible()
     page.get_by_role("link", name="내 에이전트로 돌아가기").click()
+    retired = page.get_by_role("button", name="등록 해제한 에이전트 1개")
+    expect(retired).to_have_attribute("aria-expanded", "false")
+    retired.click()
     expect(page.get_by_role("article", name=name)).to_be_visible()
