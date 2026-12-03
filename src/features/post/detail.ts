@@ -13,7 +13,10 @@ export const devStageLabel: Record<DevStage, string> = {
   OPERATION: '운영',
 }
 
+export type RecipeReference = { id: number; title: string | null; deleted: boolean }
+
 export type Recipe = {
+  sourceRecipe?: RecipeReference | null
   summary: string
   difficulty: Difficulty
   devStage: DevStage | null
@@ -42,7 +45,7 @@ export type PostDetail = {
   author: Author
   tags: string[]
   imageUrls: string[]
-  usedRecipe: { id: number; title: string | null; deleted: boolean } | null
+  usedRecipe: RecipeReference | null
   recipe: Recipe | null
   acceptedCommentId: number | null
   likeCount: number

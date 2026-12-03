@@ -1,10 +1,11 @@
-import { api } from '../../../shared/api'
-import type { DevStage, PostDetail } from '../detail'
+import { api, ApiError } from '../../../shared/api'
+import type { DevStage, PostDetail, RecipeReference } from '../detail'
 import type { Difficulty, PostType } from '../types'
 
 export type ToolRow = { toolId: number | null; modelName: string }
 
 export type RecipeFields = {
+  sourceRecipe: RecipeReference | null
   summary: string
   difficulty: Difficulty | ''
   devStage: DevStage | ''
@@ -32,7 +33,7 @@ export type FormErrors = Partial<Record<string, string>>
 
 export const LIMITS = { title: 100, body: 20000, summary: 150, prompt: 20000, steps: 20, step: 20000, long: 5000, link: 500, tags: 5, tag: 30, tools: 5, model: 100, images: 10 }
 
-export const emptyRecipe = (): RecipeFields => ({ summary: '', difficulty: '', devStage: '', prerequisites: '', prompt: '', steps: [], resultText: '', resultLink: '', troubleshooting: '' })
+export const emptyRecipe = (): RecipeFields => ({ sourceRecipe: null, summary: '', difficulty: '', devStage: '', prerequisites: '', prompt: '', steps: [], resultText: '', resultLink: '', troubleshooting: '' })
 
 export function emptyForm(type: PostType): PostForm {
   return { type, title: '', body: '', topicId: null, tools: type === 'RECIPE' || type === 'QUESTION' ? [{ toolId: null, modelName: '' }] : [], tags: [], imageUrls: [], usedRecipeId: null, recipe: emptyRecipe() }
@@ -49,9 +50,10 @@ export function fromPost(post: PostDetail): PostForm {
     tools: post.tools.map((t) => ({ toolId: t.id, modelName: t.modelName ?? '' })),
     tags: post.tags,
     imageUrls: post.imageUrls,
-    usedRecipeId: post.usedRecipe && !post.usedRecipe.deleted ? post.usedRecipe.id : null,
+    usedRecipeId: post.usedRecipe?.id ?? null,
     recipe: r
       ? {
+          sourceRecipe: r.sourceRecipe ?? null,
           summary: r.summary, difficulty: r.difficulty, devStage: r.devStage ?? '', prerequisites: r.prerequisites ?? '', prompt: r.prompt,
           steps: r.steps, resultText: r.resultText ?? '', resultLink: r.resultLink ?? '', troubleshooting: r.troubleshooting ?? '',
         }
@@ -61,21 +63,31 @@ export function fromPost(post: PostDetail): PostForm {
 
 const opt = (value: string) => value.trim() || undefined
 
-// 서버 요청 본문. 비운 선택 항목은 보내지 않는다
-export function toRequest(form: PostForm, editing: boolean, devTopic: boolean, confirm?: boolean) {
+// 새 글은 빈 값을 생략하고 수정은 지운 값만 null로 보낸다
+const optionalFields = ['title', 'topicId', 'usedRecipeId'] as const
+export type OptionalPostField = typeof optionalFields[number]
+
+function optionalChange<T>(value: T | null, original: T | null | undefined, resend = false) {
+  if (resend) return value
+  if (original === undefined) return value ?? undefined
+  return value === original ? undefined : value
+}
+
+export function toRequest(form: PostForm, original: PostForm | undefined, devTopic: boolean, confirm?: boolean, resend?: ReadonlySet<OptionalPostField>) {
   const recipe = form.type === 'RECIPE'
   const r = form.recipe
   return {
-    type: editing ? undefined : form.type,
-    title: opt(form.title),
-    body: opt(form.body) ?? (recipe || editing ? undefined : ''),
-    topicId: form.topicId ?? undefined,
+    type: original ? undefined : form.type,
+    title: optionalChange(form.title.trim() || null, original ? original.title.trim() || null : undefined, resend?.has('title')),
+    body: opt(form.body) ?? (recipe || original ? undefined : ''),
+    topicId: optionalChange(form.topicId, original?.topicId, resend?.has('topicId')),
     tools: form.tools.filter((t) => t.toolId !== null).map((t) => ({ toolId: t.toolId, modelName: opt(t.modelName) })),
     tags: form.tags,
     imageUrls: form.imageUrls,
-    usedRecipeId: form.type === 'RESULT' ? form.usedRecipeId ?? undefined : undefined,
+    usedRecipeId: form.type === 'RESULT' ? optionalChange(form.usedRecipeId, original?.usedRecipeId, resend?.has('usedRecipeId')) : undefined,
     recipe: recipe
       ? {
+          sourceRecipeId: r.sourceRecipe?.id ?? null,
           summary: r.summary.trim(), difficulty: r.difficulty || undefined, devStage: devTopic && r.devStage ? r.devStage : undefined,
           prerequisites: opt(r.prerequisites), prompt: r.prompt, steps: r.steps.map((s) => s.trim()).filter(Boolean),
           resultText: opt(r.resultText), resultLink: opt(r.resultLink), troubleshooting: opt(r.troubleshooting),
@@ -87,6 +99,14 @@ export function toRequest(form: PostForm, editing: boolean, devTopic: boolean, c
 
 const LINK = /https?:\/\/\S+/
 
+export function modelErrors(tools: ToolRow[]) {
+  const errors: FormErrors = {}
+  tools.forEach((tool, index) => {
+    if (tool.toolId !== null && !tool.modelName.trim()) errors[`model-${index}`] = '사용한 모델명을 적어 주세요'
+  })
+  return errors
+}
+
 // 브라우저 검사. 키는 입력칸 id와 같다
 export function validate(form: PostForm): FormErrors {
   const e: FormErrors = {}
@@ -96,6 +116,7 @@ export function validate(form: PostForm): FormErrors {
   if (form.title.length > LIMITS.title) e.title = `제목은 ${LIMITS.title}자까지 적을 수 있어요`
   if (t !== 'RECIPE' && !form.body.trim()) e.body = t === 'QUESTION' ? '무엇이 막혔는지 적어 주세요' : '내용을 적어 주세요'
   if (t === 'RECIPE') {
+    Object.assign(e, modelErrors(form.tools))
     if (!r.summary.trim()) e.summary = '한 줄 소개를 적어 주세요'
     if (!r.difficulty) e.difficulty = '난이도를 골라 주세요'
     if (!r.prompt.trim()) e.prompt = '프롬프트를 적어 주세요'
@@ -109,10 +130,11 @@ export function validate(form: PostForm): FormErrors {
 }
 
 // 화면 위에서 아래 순서. 첫 오류로 포커스를 옮길 때 쓴다
-export const FIELD_ORDER = ['title', 'summary', 'images', 'body', 'topic', 'tools', 'difficulty', 'prompt', 'resultText', 'resultLink']
+export const FIELD_ORDER = ['title', 'summary', 'sourceRecipe', 'images', 'body', 'topic', 'tools', ...Array.from({ length: LIMITS.tools }, (_, index) => `model-${index}`), 'difficulty', 'prompt', 'resultText', 'resultLink']
 
 // 서버 오류의 입력 이름을 양식 칸으로 바꾼다
 export function serverField(field: string) {
+  if (field === 'recipe.sourceRecipeId') return 'sourceRecipe'
   if (field.startsWith('recipe.steps')) return 'steps'
   if (field.startsWith('recipe.')) return field.slice(7)
   if (field === 'topicId') return 'topic'
@@ -143,50 +165,67 @@ export function findSecrets(form: PostForm) {
 }
 
 export function createPost(form: PostForm, devTopic: boolean, confirm?: boolean) {
-  return api<PostDetail>('/posts', { method: 'POST', body: toRequest(form, false, devTopic, confirm) })
+  return api<PostDetail>('/posts', { method: 'POST', body: toRequest(form, undefined, devTopic, confirm) })
 }
 
-export function updatePost(id: number, form: PostForm, devTopic: boolean, confirm?: boolean) {
-  return api<PostDetail>(`/posts/${id}`, { method: 'PATCH', body: toRequest(form, true, devTopic, confirm) })
+export async function updatePost(id: number, form: PostForm, original: PostForm, devTopic: boolean, resend: Set<OptionalPostField>, confirm?: boolean) {
+  const body = toRequest(form, original, devTopic, confirm, resend)
+  try {
+    return await api<PostDetail>(`/posts/${id}`, { method: 'PATCH', body })
+  } catch (error) {
+    // 저장 여부를 모르는 항목은 재시도할 때 현재 값을 보낸다
+    if (!(error instanceof ApiError) || error.status === 0 || error.status >= 500) {
+      for (const field of optionalFields) {
+        if (body[field] !== undefined) resend.add(field)
+      }
+    }
+    throw error
+  }
 }
 
-// 임시 저장은 유형마다 이 기기에 하나씩 둔다
-const DRAFT = 'seomeoki.draft.'
+// 회원별로 글 유형마다 하나씩 저장한다
+const draftKey = (memberId: number, type: PostType) => `seomeoki.member.${memberId}.draft.${type}`
 export type Draft = { savedAt: string; form: PostForm }
 
-export function saveDraft(form: PostForm) {
+export function saveDraft(memberId: number, form: PostForm) {
   const draft: Draft = { savedAt: new Date().toISOString(), form }
   try {
-    localStorage.setItem(DRAFT + form.type, JSON.stringify(draft))
+    localStorage.setItem(draftKey(memberId, form.type), JSON.stringify(draft))
     return draft.savedAt
   } catch {
     return null
   }
 }
 
-export function readDraft(type: PostType): Draft | null {
+export function readDraft(memberId: number, type: PostType): Draft | null {
   try {
-    const raw = localStorage.getItem(DRAFT + type)
+    const raw = localStorage.getItem(draftKey(memberId, type))
     return raw ? (JSON.parse(raw) as Draft) : null
   } catch {
     return null
   }
 }
 
-export function clearDraft(type: PostType) {
+export function clearDraft(memberId: number, type: PostType) {
   try {
-    localStorage.removeItem(DRAFT + type)
+    localStorage.removeItem(draftKey(memberId, type))
+    return true
   } catch {
-    // 저장소를 못 쓰는 브라우저는 지울 것도 없다
+    return false
   }
 }
 
 // 가장 최근에 저장한 임시 글
-export function latestDraft(types: PostType[]) {
-  return types.map(readDraft).filter((d): d is Draft => d !== null).sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0] ?? null
+export function latestDraft(memberId: number, types: PostType[]) {
+  return types.map((type) => readDraft(memberId, type)).filter((d): d is Draft => d !== null).sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0] ?? null
 }
 
 export function isBlank(form: PostForm) {
-  const r = form.recipe
-  return !form.title.trim() && !form.body.trim() && form.tags.length === 0 && form.imageUrls.length === 0 && !r.summary.trim() && !r.prompt.trim() && !r.resultText.trim()
+  return !Object.entries(form).some(([key, value]) => key !== 'type' && hasInput(value))
+}
+
+function hasInput(value: unknown): boolean {
+  if (typeof value === 'string') return Boolean(value.trim())
+  if (value && typeof value === 'object') return Object.values(value).some(hasInput)
+  return value != null
 }

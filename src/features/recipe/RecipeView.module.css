@@ -27,6 +27,47 @@
   background: var(--color-bg-subtle);
 }
 
+.source {
+  position: relative;
+  display: grid;
+  gap: var(--space-4);
+  min-height: var(--size-touch-min);
+  padding: var(--space-16) var(--space-48) var(--space-16) var(--space-16);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.sourceLink:hover {
+  background: var(--color-bg-muted);
+}
+
+.sourceLink:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus-ring);
+}
+
+.sourceLabel {
+  font: 400 13px/20px var(--font-sans);
+  color: var(--color-text-secondary);
+}
+
+.source strong {
+  font: 600 15px/24px var(--font-sans);
+}
+
+.sourceArrow {
+  position: absolute;
+  top: 50%;
+  right: var(--space-16);
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-icon-secondary);
+  transform: translateY(-50%);
+}
+
 .triedCounts {
   display: flex;
   gap: var(--space-16);
