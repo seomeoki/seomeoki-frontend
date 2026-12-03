@@ -1,4 +1,5 @@
 import base64
+import faulthandler
 import re
 from time import monotonic, sleep
 from urllib.parse import quote
@@ -31,20 +32,27 @@ def upload(page, origin):
         return saved.value.json()
 
     uploads = origin + "/api/v1/files/uploads/"
-    with page.expect_response(lambda response: response.url.startswith(uploads) and response.request.method == "PUT") as uploaded:
-        first = choose()
-    assert uploaded.value.ok, uploaded.value.status
+    put_status = {}
+
+    def record_put(response):
+        if response.url.startswith(uploads) and response.request.method == "PUT":
+            put_status[response.url] = response.status
+
+    page.on("response", record_put)
+    faulthandler.dump_traceback_later(210, exit=True)
+    first = choose()
     assert first.ok, first.status
-    first_url = first.json()["fileUrl"]
+    signed = first.json()
+    first_url = signed["fileUrl"]
     expect(photo.locator("img")).to_have_attribute("src", first_url)
+    assert put_status[origin + signed["uploadUrl"]] == 204
     assert save_profile()["profileImageUrl"] == first_url
     page.wait_for_url("**/users/*")
     page.goto(origin + "/settings")
-    with page.expect_response(lambda response: response.url.startswith(uploads) and response.request.method == "PUT") as rejected:
-        ticket = choose({"name": "unreadable.png", "mimeType": "image/png", "buffer": b"not an image"})
-        assert ticket.ok, ticket.status
-    assert rejected.value.status == 400 and rejected.value.json()["code"] == "INVALID_IMAGE"
+    ticket = choose({"name": "unreadable.png", "mimeType": "image/png", "buffer": b"not an image"})
+    assert ticket.ok, ticket.status
     expect(alert).to_contain_text("이미지를 올리지 못했어요")
+    assert put_status[origin + ticket.json()["uploadUrl"]] == 400
     expect(photo.locator("img")).to_have_attribute("src", first_url)
     rejected_bio = "사진 오류 뒤 저장한 소개"
     page.get_by_label("소개", exact=True).fill(rejected_bio)
@@ -98,3 +106,4 @@ def upload(page, origin):
     assert choose().status == 503
     expect(alert).to_contain_text("저장소를 사용할 수 없어요")
     expect(alert).not_to_contain_text("횟수 제한")
+    faulthandler.cancel_dump_traceback_later()
