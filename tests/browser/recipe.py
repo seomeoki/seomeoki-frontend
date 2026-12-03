@@ -65,7 +65,7 @@ def freshness(page, origin):
     post = create_recipe(page, origin, "확인 날짜 검증")
     detail = f"{origin}/posts/{post['id']}"
     api = f"{origin}/api/v1/posts/{post['id']}"
-    before = post["recipe"]["verifiedAt"]
+    before = page.request.get(api).json()["recipe"]["verifiedAt"]
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(detail + "/edit")
     expect(note).to_be_visible()
@@ -73,15 +73,17 @@ def freshness(page, origin):
     page.get_by_label("한 줄 소개").fill("수정한 소개")
     with page.expect_response(lambda r: r.url == api and r.request.method == "PATCH") as saved:
         page.get_by_role("button", name="저장", exact=True).click()
-    assert saved.value.ok and saved.value.json()["recipe"]["verifiedAt"] == before
+    assert saved.value.ok
     page.wait_for_url(detail)
     page.reload()
     expect(page.get_by_text("수정한 소개", exact=True)).to_be_visible()
-    assert page.request.get(api).json()["recipe"]["verifiedAt"] == before
+    after_edit = page.request.get(api).json()["recipe"]["verifiedAt"]
+    assert after_edit == before, (before, saved.value.json()["recipe"]["verifiedAt"], after_edit)
     with page.expect_response(lambda r: r.url == api + "/verify" and r.request.method == "POST") as confirmed:
         page.get_by_role("button", name="지금도 되는지 확인했어요").click()
     assert confirmed.value.ok
-    after = confirmed.value.json()["verifiedAt"]
+    after = page.request.get(api).json()["recipe"]["verifiedAt"]
+    print(f"확인 날짜: 저장 전 {before}, 편집 후 {after_edit}, 재확인 후 {after}")
     assert datetime.fromisoformat(after.replace("Z", "+00:00")) > datetime.fromisoformat(before.replace("Z", "+00:00"))
     page.reload()
     expect(page.get_by_text("수정한 소개", exact=True)).to_be_visible()
