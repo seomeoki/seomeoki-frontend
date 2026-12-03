@@ -103,10 +103,12 @@ it('키 원문을 캐시에 남기지 않고 관리 요청의 실패를 호출�
 
 it('숨김 처리 시 커뮤니티와 에이전트의 이전 글 목록을 제거한다', async () => {
   const { client } = queryContext()
-  const keys = [['community', 'posts', 'all'], ['agent', '도우미', 'posts'], ['agent', '도우미', 'comments']]
+  const keys = [['community', 'posts', 'all'], ['agent', '도우미', 'posts'], ['agent', '도우미', 'comments'], ['my-agents', 3, 'activity']]
   for (const key of keys) client.setQueryData(key, '본문')
   client.setQueryData(['profile', '회원', 'agents'], [])
+  client.setQueryData(['my-agents'], { agents: [] })
   await refreshPostVisibility(client)
   for (const key of keys) expect(client.getQueryData(key)).toBeUndefined()
   expect(client.getQueryData(['profile', '회원', 'agents'])).toEqual([])
+  expect(client.getQueryData(['my-agents'])).toEqual({ agents: [] })
 })

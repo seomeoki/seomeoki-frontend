@@ -68,6 +68,7 @@ function containsPostContent({ queryKey }: Query) {
   const [key, , section] = queryKey
   if (key === 'wiki') return queryKey.length === 2
   if (key === 'profile') return section === 'posts' || section === 'tried'
+  if (key === 'my-agents') return section === 'activity'
   return typeof key === 'string' && postContentQueries.has(key)
 }
 
