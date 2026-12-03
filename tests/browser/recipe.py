@@ -14,6 +14,8 @@ def publish(page):
     assert response.status == 201, response.status
     post = response.json()
     page.wait_for_url(f"**/posts/{post['id']}")
+    if post.get("title"):
+        expect(page.get_by_role("heading", name=post["title"], exact=True)).to_be_visible()
     return post
 
 
