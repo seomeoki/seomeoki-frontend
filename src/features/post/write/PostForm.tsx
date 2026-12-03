@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, TriangleAlert } from 'lucide-react'
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
@@ -43,35 +43,77 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
   const toast = useToast()
   const queryClient = useQueryClient()
   const [form, setForm] = useState(initial)
+  const [touched, setTouched] = useState(false)
   const [tab, setTab] = useState<'write' | 'preview'>('write')
   const [errors, setErrors] = useState<FormErrors>({})
   const [banner, setBanner] = useState<{ kind: 'fail' | 'notice'; title: string; text: string }>()
   const [secret, setSecret] = useState<ServerFieldError[] | null>(null)
   const [sending, setSending] = useState(false)
   const [savedAt, setSavedAt] = useState(initialSavedAt)
+  const [backRequested, setBackRequested] = useState(false)
+  const [discardRequested, setDiscardRequested] = useState(false)
+  const [storageFailed, setStorageFailed] = useState(false)
+  const hadDraft = useRef(Boolean(initialSavedAt))
+  const lastInput = useRef<HTMLElement | null>(null)
   const leaving = useRef(false)
   const resend = useRef(new Set<OptionalPostField>())
   const t = form.type
   const r = form.recipe
   const devTopic = topics.find((x) => x.id === form.topicId)?.slug === 'development'
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial)
+  const dirty = editing ? JSON.stringify(form) !== JSON.stringify(initial) : touched
 
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
-  useBeforeUnload((event) => {
-    if (dirty && !leaving.current) event.preventDefault()
-  })
-
-  // 쓰는 중에는 1초 쉬면 이 기기에 임시 저장한다
-  useEffect(() => {
-    if (editing || isBlank(form)) return
-    const timer = setTimeout(() => {
-      const at = saveDraft(me.id, form)
-      if (at) setSavedAt(at)
-    }, 1000)
-    return () => clearTimeout(timer)
+  const persist = useCallback(() => {
+    if (editing || leaving.current) return true
+    if (isBlank(form)) {
+      if (!hadDraft.current) return true
+      const cleared = clearDraft(me.id, form.type)
+      setStorageFailed(!cleared)
+      if (cleared) {
+        hadDraft.current = false
+        setSavedAt(undefined)
+      }
+      return cleared
+    }
+    const at = saveDraft(me.id, form)
+    setStorageFailed(at === null)
+    if (at) {
+      hadDraft.current = true
+      setSavedAt(at)
+    }
+    return at !== null
   }, [form, editing, me.id])
 
+  useEffect(() => {
+    if (editing || !touched) return
+    const timer = setTimeout(persist, 1000)
+    return () => clearTimeout(timer)
+  }, [editing, touched, persist])
+
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current &&
+    (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search))
+  useBeforeUnload((event) => {
+    if (dirty && !leaving.current && (editing || !persist())) event.preventDefault()
+  })
+
+  function leave() {
+    if (!editing && !discardRequested && !persist()) {
+      setDiscardRequested(true)
+      return
+    }
+    leaving.current = true
+    if (blocker.state === 'blocked') blocker.proceed()
+    else onBack()
+  }
+
+  function stay() {
+    setBackRequested(false)
+    setDiscardRequested(false)
+    blocker.reset?.()
+    requestAnimationFrame(() => lastInput.current?.focus({ preventScroll: true }))
+  }
+
   const set = (patch: Partial<Form>) => {
+    setTouched(true)
     setForm((f) => ({ ...f, ...patch }))
     setErrors((e) => {
       const next = { ...e }
@@ -84,6 +126,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
     })
   }
   const setRecipe = (patch: Partial<RecipeFields>) => {
+    setTouched(true)
     setForm((f) => ({ ...f, recipe: { ...f.recipe, ...patch } }))
     setErrors((e) => {
       const next = { ...e }
@@ -180,10 +223,12 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
   const topicOptions = topics.map((x) => ({ value: String(x.id), label: x.name }))
 
   return (
-    <section className={styles.page}>
+    <section className={styles.page} onFocusCapture={(event) => {
+      if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select')) lastInput.current = event.target
+    }}>
       <title>{`${editing ? '글 고치기' : writeTitle[t]} | 써머키`}</title>
       <header className={styles.header}>
-        <button type="button" className={iconButtonClass} aria-label="뒤로 가기" onClick={onBack}><ArrowLeft aria-hidden /></button>
+        <button type="button" className={iconButtonClass} aria-label="뒤로 가기" onClick={() => dirty ? setBackRequested(true) : onBack()}><ArrowLeft aria-hidden /></button>
         <h1 className="text-headline">{editing ? `${postTypeLabel[t]} 고치기` : writeTitle[t]}</h1>
         <Button variant="ghost" className={styles.publish} loading={sending} onClick={() => submit()}>{editing ? '저장' : '게시'}</Button>
       </header>
@@ -196,7 +241,8 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
         ))}
       </div>
 
-      {!editing && savedAt && <p className={styles.saved} role="status"><Check aria-hidden />{time.format(new Date(savedAt))}에 임시 저장함</p>}
+      {!editing && storageFailed && <p className={styles.failBanner} role="alert">임시 저장하지 못했어요. 현재 화면의 입력은 그대로 있어요.</p>}
+      {!editing && savedAt && !storageFailed && <p className={styles.saved} role="status"><Check aria-hidden />{time.format(new Date(savedAt))}에 임시 저장함</p>}
 
       {banner && (
         <div className={banner.kind === 'fail' ? styles.failBanner : styles.noticeBanner} role="alert">
@@ -305,14 +351,14 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
 
       <SecretConfirm findings={secret} fieldLabel={(f) => fieldLabel[f] ?? ''} onConfirm={() => submit(true)} onCancel={() => setSecret(null)} />
       <ConfirmModal
-        open={blocker.state === 'blocked'}
+        open={backRequested || blocker.state === 'blocked'}
         kind="destructive"
         title={editing ? '고친 내용을 버릴까요?' : '쓰던 글을 두고 나갈까요?'}
-        body={editing ? '저장하지 않고 나가면 고친 내용이 사라져요' : '쓰던 내용은 이 기기에 임시 저장돼 있어요. 다시 글쓰기에 들어오면 이어서 쓸 수 있어요'}
+        body={editing ? '저장하지 않고 나가면 고친 내용이 사라져요' : discardRequested ? '임시 저장하지 못했어요. 지금 나가면 마지막 입력을 복원할 수 없어요.' : '나갈 때까지 쓴 내용은 이 기기에 임시 저장해요. 다시 글쓰기에서 이어서 쓸 수 있어요.'}
         cancelLabel={editing ? '계속 고치기' : '계속 쓰기'}
-        confirmLabel="나가기"
-        onConfirm={() => blocker.proceed?.()}
-        onCancel={() => blocker.reset?.()}
+        confirmLabel={discardRequested ? '저장하지 않고 나가기' : '나가기'}
+        onConfirm={leave}
+        onCancel={stay}
       />
     </section>
   )

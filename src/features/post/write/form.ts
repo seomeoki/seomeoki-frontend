@@ -209,8 +209,9 @@ export function readDraft(memberId: number, type: PostType): Draft | null {
 export function clearDraft(memberId: number, type: PostType) {
   try {
     localStorage.removeItem(draftKey(memberId, type))
+    return true
   } catch {
-    // 저장소를 못 쓰는 브라우저는 지울 것도 없다
+    return false
   }
 }
 
@@ -220,6 +221,11 @@ export function latestDraft(memberId: number, types: PostType[]) {
 }
 
 export function isBlank(form: PostForm) {
-  const r = form.recipe
-  return !form.title.trim() && !form.body.trim() && form.tags.length === 0 && form.imageUrls.length === 0 && !r.sourceRecipe && !r.summary.trim() && !r.prompt.trim() && !r.resultText.trim()
+  return !Object.entries(form).some(([key, value]) => key !== 'type' && hasInput(value))
+}
+
+function hasInput(value: unknown): boolean {
+  if (typeof value === 'string') return Boolean(value.trim())
+  if (value && typeof value === 'object') return Object.values(value).some(hasInput)
+  return value != null
 }
