@@ -38,6 +38,10 @@ function setup({ viewer = me, create, update }: Setup = {}) {
     if (path === '/notifications/unread-count') return Response.json({ count: 0 })
     if (path === '/topics') return Response.json(topics)
     if (path === '/tools') return Response.json(tools)
+    if (path === '/posts' && method === 'GET') return Response.json({ items: [], nextCursor: null })
+    if (path === '/search' && url.searchParams.get('scope') === 'POSTS' && url.searchParams.get('type') === 'RECIPE') {
+      return Response.json({ posts: { items: [detail({ id: 9, type: 'RECIPE', title: '공개 원본' })], nextCursor: null }, wiki: null })
+    }
     if (path.endsWith('/tried') || path === '/users/me/saves') return Response.json({ items: [], nextCursor: null })
     if (path === '/posts' && method === 'POST') {
       const body = JSON.parse(String(init.body))
@@ -62,6 +66,29 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('글쓰기', () => {
+  it('공개 레시피를 검색해 원본을 고르고 선택 전 취소와 연결 해제를 구분한다', async () => {
+    setup()
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write?type=RECIPE')
+    const opener = await screen.findByRole('button', { name: '원본 고르기' })
+    await user.click(opener)
+    const search = screen.getByRole('searchbox', { name: '레시피 검색' })
+    expect(search).toHaveFocus()
+    await user.type(search, '공개')
+    await user.click(await screen.findByRole('radio', { name: /공개 원본/ }))
+    await user.click(screen.getByRole('button', { name: '닫기' }))
+    expect(opener).toHaveFocus()
+    expect(screen.queryByText('공개 원본')).not.toBeInTheDocument()
+    await user.click(opener)
+    await user.type(screen.getByRole('searchbox', { name: '레시피 검색' }), '공개')
+    await user.click(await screen.findByRole('radio', { name: /공개 원본/ }))
+    await user.click(screen.getByRole('button', { name: '원본으로 연결' }))
+    expect(screen.getByText('공개 원본')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '원본 연결 해제' }))
+    expect(screen.queryByText('공개 원본')).not.toBeInTheDocument()
+    expect(opener).toHaveFocus()
+  })
+
   it('유형을 고르면 그 유형의 양식이 열리고 필수 항목이 비면 첫 칸으로 포커스를 옮긴다', async () => {
     const sent = setup()
     const user = userEvent.setup()
