@@ -3,8 +3,9 @@ import type { WikiKind } from './api'
 export type WikiFields = { title: string; kind: WikiKind | null; body: string; summary: string }
 export type WikiDraft = { savedAt: string; fields: WikiFields; baseRevisionNo?: number }
 
-// 새 문서는 하나, 편집은 문서마다 하나씩 이 기기에 둔다
-export const draftKey = (slug?: string) => (slug ? `seomeoki.wiki.edit.${slug}` : 'seomeoki.wiki.new')
+// 회원별로 새 문서는 하나, 편집은 문서마다 하나씩 둔다
+export const draftKey = (memberId: number, slug?: string) =>
+  `seomeoki.member.${memberId}.wiki.${slug ? `edit.${slug}` : 'new'}`
 
 export function saveWikiDraft(key: string, draft: Omit<WikiDraft, 'savedAt'>) {
   try {
