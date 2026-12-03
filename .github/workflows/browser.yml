@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
       - id: select
         env:
-          DEFAULT_BACKEND_SHA: de8ee1f7664011286dc15165dc6aca9dbefa5bef
+          DEFAULT_BACKEND_SHA: 9dd56f0cd9503a62b353b8fc324cea4ac5d71cad
         run: python3 tests/browser/targets.py
       - uses: actions/checkout@v4
         with:
