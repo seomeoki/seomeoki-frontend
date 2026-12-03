@@ -3,10 +3,6 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
-from profiles import community_home, upload
-from recipe import freshness, stage
-
-
 ORIGIN = "http://127.0.0.1:4173"
 
 
@@ -28,18 +24,25 @@ def login(page):
     assert response.ok and response.json()["nickname"] == nickname
 
 
+def check_screen(page, scenario):
+    if scenario in ("stage", "freshness"):
+        from recipe import freshness, stage
+        {"stage": stage, "freshness": freshness}[scenario](page, ORIGIN)
+    elif scenario in ("home", "upload"):
+        from profiles import community_home, upload
+        {"home": community_home, "upload": upload}[scenario](page, ORIGIN)
+
+
 if __name__ == "__main__":
-    cases = {"smoke": None, "upload": upload, "stage": stage, "freshness": freshness, "home": community_home}
     parser = argparse.ArgumentParser()
-    parser.add_argument("scenario", choices=cases)
+    parser.add_argument("scenario", choices=["smoke", "upload", "stage", "freshness", "home"])
     scenario = parser.parse_args().scenario
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page(locale="ko-KR", timezone_id="Asia/Seoul")
         try:
             login(page)
-            if cases[scenario]:
-                cases[scenario](page, ORIGIN)
+            check_screen(page, scenario)
             print(f"Chrome 검증 통과: {scenario}")
         finally:
             browser.close()
