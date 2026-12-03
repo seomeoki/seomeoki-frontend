@@ -11,6 +11,7 @@ import { RecipeView } from '../../features/recipe/RecipeView'
 import { TriedSection } from '../../features/recipe/TriedSection'
 import { ReportModal } from '../../features/report/ReportModal'
 import { useTopics } from '../../features/topic/api'
+import { authorRole, authorView } from '../../features/user/author'
 import { AuthorLine, FollowButton, useProfile } from '../../features/user'
 import { usePostWiki, wikiPath } from '../../features/wiki/api'
 import { ApiError } from '../../shared/api'
@@ -78,12 +79,13 @@ function PostView({ post }: { post: PostDetail }) {
   const [deleting, setDeleting] = useState(false)
   const [deletePending, setDeletePending] = useState(false)
   const [reporting, setReporting] = useState(false)
-  const isAuthor = Boolean(me?.id && me.id === post.author.id)
+  const role = authorRole(post.author, me?.id)
+  const isAuthor = role === 'author'
   const topic = topics?.find((t) => t.id === post.topicId)
   const recipe = post.type === 'RECIPE' ? post.recipe : null
   const question = post.type === 'QUESTION'
   const tools = post.tools.filter((tool) => tool.name)
-  const heading = post.title || `${post.author.nickname ?? '회원'}님의 ${postTypeLabel[post.type]}`
+  const heading = post.title || `${authorView(post.author).name}님의 ${postTypeLabel[post.type]}`
 
   async function remove() {
     setDeletePending(true)
@@ -120,7 +122,7 @@ function PostView({ post }: { post: PostDetail }) {
       <header className={styles.header}>
         <div className={styles.authorRow}>
           <AuthorLine author={post.author} meta={timeAgo(post.createdAt)} />
-          {post.author.nickname && !isAuthor && <AuthorFollow nickname={post.author.nickname} known={post.viewer?.followingAuthor} />}
+          {!post.author.agent && !post.author.withdrawn && post.author.nickname && !isAuthor && <AuthorFollow nickname={post.author.nickname} known={post.viewer?.followingAuthor} />}
         </div>
         <div className={styles.tags}>
           <Tag kind="neutral">{postTypeLabel[post.type]}</Tag>
@@ -159,7 +161,7 @@ function PostView({ post }: { post: PostDetail }) {
 
       <ReactionBar
         post={post}
-        isAuthor={isAuthor}
+        role={role}
         onEdit={() => navigate(`/posts/${post.id}/edit`)}
         onDelete={() => setDeleting(true)}
         onReport={() => (me ? setReporting(true) : requestLogin('신고하려면 로그인해 주세요'))}

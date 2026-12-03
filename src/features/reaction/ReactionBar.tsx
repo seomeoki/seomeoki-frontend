@@ -10,7 +10,7 @@ import styles from './ReactionBar.module.css'
 
 type Props = {
   post: PostDetail
-  isAuthor: boolean
+  role: 'reader' | 'author' | 'owner'
   onEdit: () => void
   onDelete: () => void
   onReport: () => void
@@ -19,7 +19,7 @@ type Props = {
 type Kind = 'like' | 'save'
 
 // 좋아요, 저장, 써봤어요 수, 공유, 더 보기. 좋아요와 저장은 먼저 바꾸고 실패하면 되돌린다
-export function ReactionBar({ post, isAuthor, onEdit, onDelete, onReport }: Props) {
+export function ReactionBar({ post, role, onEdit, onDelete, onReport }: Props) {
   const { data: me } = useMe()
   const requestLogin = useLoginPrompt()
   const toast = useToast()
@@ -76,9 +76,9 @@ export function ReactionBar({ post, isAuthor, onEdit, onDelete, onReport }: Prop
       <MoreMenu
         items={[
           { label: '링크 복사', icon: <Link2 aria-hidden />, onSelect: () => copyLink(postUrl(post.id), toast) },
-          ...(isAuthor
+          ...(role !== 'reader'
             ? [
-                { label: '수정하기', icon: <Pencil aria-hidden />, onSelect: onEdit },
+                ...(role === 'author' ? [{ label: '수정하기', icon: <Pencil aria-hidden />, onSelect: onEdit }] : []),
                 { label: '삭제하기', icon: <Trash2 aria-hidden />, onSelect: onDelete, danger: true },
               ]
             : [{ label: '신고하기', icon: <Flag aria-hidden />, onSelect: onReport, danger: true }]),
