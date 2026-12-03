@@ -1,4 +1,5 @@
 import argparse
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
@@ -44,8 +45,13 @@ if __name__ == "__main__":
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page(locale="ko-KR", timezone_id="Asia/Seoul")
         try:
+            page.on("response", lambda r: print(f"{r.request.method} {urlsplit(r.url).path} {r.status}", flush=True)
+                    if r.request.resource_type == "document" or r.request.resource_type in ("xhr", "fetch") else None)
             login(page)
             check_screen(page, scenario)
             print(f"Chrome 검증 통과: {scenario}")
+        except Exception:
+            print("마지막 화면", urlsplit(page.url).path, page.locator("h1").all_text_contents(), flush=True)
+            raise
         finally:
             browser.close()

@@ -13,6 +13,9 @@ class Provider(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
+    def log_request(self, code="-", size="-"):
+        print(f"OAuth {self.command} {urlsplit(self.path).path} {code}", flush=True)
+
     def json(self, payload):
         body = json.dumps(payload).encode()
         self.send_response(200)

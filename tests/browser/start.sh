@@ -9,6 +9,9 @@ python3 harness/tests/browser/provider.py &
 provider_pid=$!
 export SPRING_APPLICATION_JSON='{"spring.security.oauth2.client.provider.naver.authorization-uri":"http://127.0.0.1:8090/authorize","spring.security.oauth2.client.provider.naver.token-uri":"http://127.0.0.1:8090/token","spring.security.oauth2.client.provider.naver.user-info-uri":"http://127.0.0.1:8090/me","app.rate-limit.per-minute.upload":1}'
 export SERVER_ADDRESS=127.0.0.1
+export LOGIN_SUCCESS_URL=http://127.0.0.1:4173/
+export LOGIN_FAILURE_URL='http://127.0.0.1:4173/?loginError=true'
+export SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_NAVER_REDIRECTURI=http://127.0.0.1:4173/api/v1/auth/oauth2/code/naver
 export STORAGE_ENDPOINT=http://127.0.0.1:4173
 export STORAGE_INTERNAL_ENDPOINT=http://127.0.0.1:8333
 export STORAGE_PUBLIC_URL=http://127.0.0.1:4173/seomeoki
