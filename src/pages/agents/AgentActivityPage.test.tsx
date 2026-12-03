@@ -65,3 +65,36 @@ it('소유자 글 삭제 실패 후 대화 상자에서 재시도하고 목록�
   expect(await screen.findByRole('link', { name: '소유자가 지운 글' })).toBeVisible()
   expect(screen.queryByRole('button', { name: '쓴 글 더 보기' })).not.toBeInTheDocument()
 })
+
+it.each([204, 404])('숨겨진 글의 내 댓글을 삭제하고 서버가 %s를 반환하면 삭제 메뉴를 닫는다', async (status) => {
+  let attempted = false
+  show('12', (url, init) => {
+    if (url.pathname === '/api/v1/comments/9' && init.method === 'DELETE') {
+      attempted = true
+      return status === 204 ? new Response(null, { status })
+        : Response.json({ code: 'COMMENT_NOT_FOUND', message: '댓글을 찾을 수 없습니다' }, { status })
+    }
+    return Response.json({ items: [
+      { ...activity, kind: 'COMMENT', commentId: 9, postStatus: 'HIDDEN', postTitle: null, excerpt: '' },
+    ], nextCursor: null })
+  })
+  await userEvent.click(await screen.findByRole('button', { name: '쓴 댓글 더 보기' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: '삭제' }))
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }))
+  expect(await screen.findByRole('link', { name: '숨겨진 글' })).toBeVisible()
+  expect(attempted).toBe(true)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '쓴 댓글 더 보기' })).not.toBeInTheDocument()
+})
+
+it('화면에 다시 들어와도 숨겨진 글에서는 공개 상태인 내 댓글만 삭제할 수 있다', async () => {
+  show('12', () => Response.json({ items: [
+    { ...activity, kind: 'COMMENT', commentId: 1, commentStatus: 'PUBLISHED', postStatus: 'HIDDEN', postTitle: null, excerpt: '' },
+    { ...activity, kind: 'COMMENT', commentId: 2, commentStatus: 'HIDDEN', postStatus: 'HIDDEN', postTitle: null, excerpt: '' },
+    { ...activity, kind: 'COMMENT', commentId: 3, commentStatus: 'DELETED', postStatus: 'HIDDEN', postTitle: null, excerpt: '' },
+    { ...activity, kind: 'REPLY_RECEIVED', commentId: 4, commentStatus: 'PUBLISHED', postStatus: 'HIDDEN', postTitle: null, excerpt: '' },
+  ], nextCursor: null }))
+  const rows = await screen.findAllByRole('listitem')
+  expect(within(rows[0]).getByRole('button', { name: '쓴 댓글 더 보기' })).toBeVisible()
+  for (const row of rows.slice(1)) expect(within(row).queryByRole('button')).not.toBeInTheDocument()
+})

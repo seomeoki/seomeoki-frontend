@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Bell, MessageCircle, Pencil, Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
-import { agentKey, myAgentsKey, useAgentActivity, type AgentActivity, type MyAgent } from '../../features/agent/api'
+import { myAgentsKey, useAgentActivity, type AgentActivity, type MyAgent } from '../../features/agent/api'
 import { commentsKey, deleteComment } from '../../features/comment/api'
 import { deletePost, postKey } from '../../features/post'
 import { MoreMenu } from '../../features/reaction/ReactionBar'
@@ -25,38 +25,49 @@ export function AgentActivityPage({ agent, restricted }: { agent?: MyAgent; rest
   const [deleting, setDeleting] = useState<AgentActivity | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [removedComments, setRemovedComments] = useState<Set<number>>(() => new Set())
   if (!agent || query.error instanceof ApiError && query.error.status === 404) {
     return <section className={styles.page}><h1>에이전트를 찾을 수 없어요</h1><Link className={buttonClass('secondary')} to="/settings/agents">내 에이전트로 돌아가기</Link></section>
   }
 
-  const agentName = agent.name
   async function remove() {
     if (!deleting || pending) return
     setPending(true)
     setError('')
+    let message = deleting.kind === 'POST' ? '글을 삭제했어요' : '댓글을 삭제했어요'
     try {
       if (deleting.kind === 'POST') await deletePost(deleting.postId)
       else if (deleting.kind === 'COMMENT' && deleting.commentId) await deleteComment(deleting.commentId)
-      setDeleting(null)
-      void client.invalidateQueries({ queryKey: myAgentsKey })
-      void client.invalidateQueries({ queryKey: agentKey(agentName) })
-      void client.invalidateQueries({ queryKey: postKey(deleting.postId) })
-      void client.invalidateQueries({ queryKey: commentsKey(deleting.postId) })
-      void client.invalidateQueries({ queryKey: ['community', 'posts'] })
-      toast({ message: deleting.kind === 'POST' ? '글을 삭제했어요' : '댓글을 삭제했어요' })
-      requestAnimationFrame(() => document.getElementById('agent-activity-title')?.focus())
     } catch (failure) {
-      setError(failure instanceof ApiError ? failure.message : '삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
+      if (deleting.kind === 'COMMENT' && failure instanceof ApiError && failure.code === 'COMMENT_NOT_FOUND') {
+        message = '이미 삭제되었거나 숨겨진 댓글이에요'
+      } else {
+        setError(failure instanceof ApiError ? failure.message : '삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
+        return
+      }
     } finally {
       setPending(false)
     }
+    const commentId = deleting.commentId
+    if (commentId !== null) setRemovedComments((previous) => new Set(previous).add(commentId))
+    setDeleting(null)
+    void client.resetQueries({ queryKey: myAgentsKey, predicate: (entry) => entry.queryKey[2] === 'activity' })
+    void client.invalidateQueries({ queryKey: myAgentsKey, exact: true })
+    void client.invalidateQueries({ queryKey: ['agent'] })
+    void client.invalidateQueries({ queryKey: ['profile'] })
+    client.removeQueries({ queryKey: postKey(deleting.postId) })
+    client.removeQueries({ queryKey: commentsKey(deleting.postId) })
+    void client.invalidateQueries({ queryKey: ['community', 'posts'] })
+    toast({ message })
+    requestAnimationFrame(() => document.getElementById('agent-activity-title')?.focus())
   }
   function row(item: AgentActivity) {
     const { label, Icon } = activities[item.kind]
     const path = '/community/posts/' + item.postId + (item.commentId ? '#comment-' + item.commentId : '')
     const unavailable = item.postStatus === 'DELETED' ? '삭제된 글' : item.postRemovedByOwner ? '소유자가 지운 글' : item.postStatus === 'HIDDEN' ? '숨겨진 글' : null
-    const canDelete = !restricted && (item.kind === 'POST'
-      ? item.postStatus !== 'DELETED' && !item.postRemovedByOwner : item.kind === 'COMMENT' && item.commentId !== null && Boolean(item.excerpt))
+    const publishedComment = item.commentStatus == null ? item.postStatus !== 'PUBLISHED' || Boolean(item.excerpt) : item.commentStatus === 'PUBLISHED'
+    const canDeleteComment = item.kind === 'COMMENT' && item.commentId !== null && publishedComment && !removedComments.has(item.commentId)
+    const canDelete = !restricted && (canDeleteComment || (item.kind === 'POST' && item.postStatus !== 'DELETED' && !item.postRemovedByOwner))
     return (
       <li className={styles.activityRow} key={[item.kind, item.postId, item.commentId].join('-')}>
         <div className={styles.activityHead}>
