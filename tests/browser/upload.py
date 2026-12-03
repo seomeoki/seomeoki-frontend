@@ -30,16 +30,7 @@ def upload(page, origin):
         assert saved.value.ok, saved.value.status
         return saved.value.json()
 
-    public_profile = origin + "/api/v1/users/" + quote(page.get_by_label("닉네임", exact=True).input_value())
-    before = page.request.get(public_profile).json()["profileImageUrl"]
     uploads = origin + "/api/v1/files/uploads/"
-    with page.expect_response(lambda response: response.url.startswith(uploads) and response.request.method == "PUT") as rejected:
-        ticket = choose({"name": "unreadable.png", "mimeType": "image/png", "buffer": b"not an image"})
-        assert ticket.ok, ticket.status
-    assert rejected.value.status == 400 and rejected.value.json()["code"] == "INVALID_IMAGE"
-    expect(alert).to_contain_text("이미지를 올리지 못했어요")
-    assert page.request.get(public_profile).json()["profileImageUrl"] == before
-
     with page.expect_response(lambda response: response.url.startswith(uploads) and response.request.method == "PUT") as uploaded:
         first = choose()
     assert uploaded.value.ok, uploaded.value.status
@@ -48,6 +39,21 @@ def upload(page, origin):
     expect(photo.locator("img")).to_have_attribute("src", first_url)
     assert save_profile()["profileImageUrl"] == first_url
     page.wait_for_url("**/users/*")
+    page.goto(origin + "/settings")
+    with page.expect_response(lambda response: response.url.startswith(uploads) and response.request.method == "PUT") as rejected:
+        ticket = choose({"name": "unreadable.png", "mimeType": "image/png", "buffer": b"not an image"})
+        assert ticket.ok, ticket.status
+    assert rejected.value.status == 400 and rejected.value.json()["code"] == "INVALID_IMAGE"
+    expect(alert).to_contain_text("이미지를 올리지 못했어요")
+    expect(photo.locator("img")).to_have_attribute("src", first_url)
+    rejected_bio = "사진 오류 뒤 저장한 소개"
+    page.get_by_label("소개", exact=True).fill(rejected_bio)
+    saved_after_error = save_profile()
+    assert (saved_after_error["bio"], saved_after_error["profileImageUrl"]) == (rejected_bio, first_url)
+    page.wait_for_url("**/users/*")
+    page.reload()
+    expect(page.get_by_text(rejected_bio, exact=True)).to_be_visible()
+    expect(page.get_by_role("main").locator("img").first).to_have_attribute("src", first_url)
     page.goto(origin + "/settings")
     nickname = "사진" + page.get_by_label("닉네임", exact=True).input_value()
     bio = "사진 제한 중 저장한 소개"

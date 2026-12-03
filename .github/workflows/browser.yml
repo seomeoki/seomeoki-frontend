@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 env:
-  BACKEND_SHA: c3f6e96a7603a769a41d429320cda8a30d0a3ea1
+  BACKEND_SHA: 9dd56f0cd9503a62b353b8fc324cea4ac5d71cad
 
 concurrency:
   group: browser-${{ github.event.pull_request.number || github.run_id }}
