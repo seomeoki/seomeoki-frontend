@@ -1,6 +1,7 @@
 import { ArrowLeft, ChevronRight, Pencil, TriangleAlert } from 'lucide-react'
+import { useRef } from 'react'
 import { Link, useParams } from 'react-router'
-import { POST_TYPES, PostCard, PostList, postTypeLabel, useListFilter, usePostList, type PostSummary } from '../../features/post'
+import { DEV_STAGES, POST_TYPES, PostCard, PostList, devStageLabel, postTypeLabel, useListFilter, usePostList, type PostSummary } from '../../features/post'
 import { topicDescription, useTopics, useTopicSpace, type TopicSpace } from '../../features/topic/api'
 import { AuthorLine } from '../../features/user'
 import { ApiError } from '../../shared/api'
@@ -40,10 +41,13 @@ export default function TopicPage() {
 
 function TopicSpaceView({ space }: { space: TopicSpace }) {
   const { topic } = space
-  const { sort, type, update } = useListFilter()
-  const list = usePostList({ feed: 'all', sort, type, topic: topic.slug })
+  const { sort, type, devStage: selectedStage, update } = useListFilter()
+  const stageGroup = useRef<HTMLDivElement>(null)
+  const development = topic.slug === 'development'
+  const devStage = development ? selectedStage : undefined
+  const list = usePostList({ feed: 'all', sort, type, topic: topic.slug, devStage })
   const firstPage = list.data?.pages[0]
-  const postCount = firstPage && !type && !firstPage.nextCursor ? firstPage.items.length : undefined
+  const postCount = firstPage && !type && !devStage && !firstPage.nextCursor ? firstPage.items.length : undefined
   const few = postCount !== undefined && postCount < FEW_POSTS
 
   return (
@@ -56,6 +60,17 @@ function TopicSpaceView({ space }: { space: TopicSpace }) {
         <h1 className="text-title-2">{topic.name}</h1>
       </header>
       {topicDescription[topic.slug] && <p className={styles.lead}>{topicDescription[topic.slug]}</p>}
+
+      {development && (
+        <div ref={stageGroup} role="group" aria-label="개발 단계" className={`${styles.types} ${styles.stages}`}>
+          <Chip selected={!devStage} aria-label="모든 개발 단계" onClick={() => update('devStage')}>전체</Chip>
+          {DEV_STAGES.map((stage) => (
+            <Chip key={stage} selected={devStage === stage} onClick={() => update('devStage', stage)}>
+              {devStageLabel[stage]}
+            </Chip>
+          ))}
+        </div>
+      )}
 
       {few && (
         <div className={styles.invite}>
@@ -70,12 +85,12 @@ function TopicSpaceView({ space }: { space: TopicSpace }) {
 
       <div className={styles.columns}>
         <div className={styles.main}>
-          {space.popularRecipes.length > 0 && (
+          {!devStage && space.popularRecipes.length > 0 && (
             <PostSection className={styles.first} title="인기 레시피" more={`?type=RECIPE&sort=popular`} posts={space.popularRecipes} topicName={topic.name} />
           )}
 
           <section aria-labelledby="topic-posts" className={`${styles.section} ${styles.posts}`}>
-            <h2 id="topic-posts" className={`text-title-3 ${styles.sectionTitle}`}>이 주제의 글</h2>
+            <h2 id="topic-posts" className={`text-title-3 ${styles.sectionTitle}`}>{devStage ? `${devStageLabel[devStage]} 단계 글` : '이 주제의 글'}</h2>
             <div className={styles.toolbar}>
               <div className={styles.types} role="group" aria-label="글 유형">
                 <Chip selected={!type} onClick={() => update('type')}>전체</Chip>
@@ -91,11 +106,17 @@ function TopicSpaceView({ space }: { space: TopicSpace }) {
                 ))}
               </div>
             </div>
+            {devStage && (
+              <Button variant="ghost" className={styles.clearStage} onClick={() => {
+                update('devStage')
+                stageGroup.current?.querySelector('button')?.focus()
+              }}>단계 필터 지우기</Button>
+            )}
             <PostList
               query={list}
               empty={
                 <p className={styles.empty}>
-                  {type ? `이 주제에 올라온 ${postTypeLabel[type]} 글이 아직 없어요` : '이 주제에 올라온 글이 아직 없어요'}
+                  {devStage ? `${devStageLabel[devStage]} 단계에 해당하는 글이 없어요` : type ? `이 주제에 올라온 ${postTypeLabel[type]} 글이 아직 없어요` : '이 주제에 올라온 글이 아직 없어요'}
                 </p>
               }
             />
@@ -104,7 +125,7 @@ function TopicSpaceView({ space }: { space: TopicSpace }) {
           {few && <PopularEverywhere className={styles.last} />}
         </div>
 
-        <aside className={styles.aside} aria-label={`${topic.name} 주제 모아 보기`}>
+        {!devStage && <aside className={styles.aside} aria-label={`${topic.name} 주제 모아 보기`}>
           {space.unansweredQuestions.length > 0 && (
             <section aria-labelledby="topic-questions" className={styles.card}>
               <div className={styles.cardHead}>
@@ -153,7 +174,7 @@ function TopicSpaceView({ space }: { space: TopicSpace }) {
               </ul>
             </section>
           )}
-        </aside>
+        </aside>}
       </div>
     </section>
   )

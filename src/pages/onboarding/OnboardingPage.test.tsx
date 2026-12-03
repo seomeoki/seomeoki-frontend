@@ -56,7 +56,12 @@ describe('온보딩', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: '이용 약관에 동의해요' }))
     await userEvent.click(screen.getByRole('button', { name: '동의하고 시작하기' }))
     expect(screen.getByRole('alert')).toHaveTextContent('개인정보 처리방침에 동의해야 가입할 수 있어요')
-    expect(screen.getByRole('link', { name: '위키 공개 라이선스 보기' })).toHaveAttribute('href', '/guide/license')
+    for (const [name, doc] of [['이용 약관', 'terms'], ['개인정보 처리방침', 'privacy'], ['위키 공개 라이선스', 'license']]) {
+      const link = screen.getByRole('link', { name: `${name} 새 탭에서 보기` })
+      expect(link).toHaveAttribute('href', `/guide/${doc}`)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener')
+    }
     expect(screen.getByRole('heading', { name: '처음 오셨네요' })).toBeInTheDocument()
   })
 
@@ -73,14 +78,14 @@ describe('온보딩', () => {
     expect(calls).toEqual([{ nickname: '새로온하루', topicIds: [7], toolIds: [2], agreed: true }])
   })
 
-  it('주제를 고르지 않고 건너뛰면 모든 주제로 저장하고 원래 위치로 돌아간다', async () => {
+  it('주제를 고르지 않고 건너뛰면 빈 목록으로 저장하고 원래 위치로 돌아간다', async () => {
     const calls = setup(() => Response.json({}))
     sessionStorage.setItem('seomeoki.loginReturnTo', '/')
     const { router } = renderRoutes(routes, '/onboarding')
     await passConsent()
     await userEvent.click(await screen.findByRole('button', { name: '건너뛰기' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    expect(calls).toEqual([{ nickname: '새로온하루', topicIds: [1, 7], toolIds: [], agreed: true }])
+    expect(calls).toEqual([{ nickname: '새로온하루', topicIds: [], toolIds: [], agreed: true }])
   })
 
   it('이미 쓰는 닉네임이면 첫 단계로 돌아가 오류를 보여 준다', async () => {
