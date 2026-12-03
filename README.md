@@ -30,3 +30,7 @@ npm run build
 - `src/shared/styles`: Figma 변수를 옮긴 디자인 토큰과 텍스트 스타일
 
 색, 간격, 반경, 크기는 `src/shared/styles/tokens.css`의 CSS 변수를 쓰고 값을 직접 적지 않는다
+
+## 운영 배포
+
+main의 CI가 통과하면 `.github/workflows/deploy.yml`이 빌드 결과 `dist`를 홈 서버로 보낸다. 서버의 nginx 게이트웨이가 정적 파일과 API를 같은 주소로 묶으므로 API 주소 설정은 따로 없다. 서버 구성은 백엔드 저장소의 `deploy` 폴더에 있다

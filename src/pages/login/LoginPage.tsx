@@ -7,8 +7,7 @@ import styles from './LoginPage.module.css'
 export default function LoginPage() {
   const [params] = useSearchParams()
   const { data: me } = useMe()
-  const returnTo = peekReturnTo() ?? '/'
-  if (me) return <Navigate to={returnTo} replace />
+  if (me) return <Navigate to={peekReturnTo() ?? '/'} replace />
 
   return (
     <section className={styles.page}>
@@ -26,7 +25,7 @@ export default function LoginPage() {
           로그인을 끝내지 못했어요. 잠시 뒤 다시 시도해 주세요
         </p>
       )}
-      <LoginPanel returnTo={returnTo} />
+      <LoginPanel />
     </section>
   )
 }

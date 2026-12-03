@@ -150,40 +150,40 @@ export function updatePost(id: number, form: PostForm, devTopic: boolean, confir
   return api<PostDetail>(`/posts/${id}`, { method: 'PATCH', body: toRequest(form, true, devTopic, confirm) })
 }
 
-// 임시 저장은 유형마다 이 기기에 하나씩 둔다
-const DRAFT = 'seomeoki.draft.'
+// 회원별로 글 유형마다 하나씩 저장한다
+const draftKey = (memberId: number, type: PostType) => `seomeoki.member.${memberId}.draft.${type}`
 export type Draft = { savedAt: string; form: PostForm }
 
-export function saveDraft(form: PostForm) {
+export function saveDraft(memberId: number, form: PostForm) {
   const draft: Draft = { savedAt: new Date().toISOString(), form }
   try {
-    localStorage.setItem(DRAFT + form.type, JSON.stringify(draft))
+    localStorage.setItem(draftKey(memberId, form.type), JSON.stringify(draft))
     return draft.savedAt
   } catch {
     return null
   }
 }
 
-export function readDraft(type: PostType): Draft | null {
+export function readDraft(memberId: number, type: PostType): Draft | null {
   try {
-    const raw = localStorage.getItem(DRAFT + type)
+    const raw = localStorage.getItem(draftKey(memberId, type))
     return raw ? (JSON.parse(raw) as Draft) : null
   } catch {
     return null
   }
 }
 
-export function clearDraft(type: PostType) {
+export function clearDraft(memberId: number, type: PostType) {
   try {
-    localStorage.removeItem(DRAFT + type)
+    localStorage.removeItem(draftKey(memberId, type))
   } catch {
     // 저장소를 못 쓰는 브라우저는 지울 것도 없다
   }
 }
 
 // 가장 최근에 저장한 임시 글
-export function latestDraft(types: PostType[]) {
-  return types.map(readDraft).filter((d): d is Draft => d !== null).sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0] ?? null
+export function latestDraft(memberId: number, types: PostType[]) {
+  return types.map((type) => readDraft(memberId, type)).filter((d): d is Draft => d !== null).sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0] ?? null
 }
 
 export function isBlank(form: PostForm) {
