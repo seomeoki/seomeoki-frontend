@@ -5,6 +5,7 @@ import { Button } from '../../../shared/ui'
 import type { TaxonomyItem } from '../../topic/api'
 import { LIMITS, type FormErrors, type ToolRow } from './form'
 import styles from './PostForm.module.css'
+import { ToolRequest } from './ToolRequest'
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null
@@ -186,6 +187,7 @@ export function ToolsField({ rows, tools, required, requireModel, onChange, erro
       ))}
       {list.length < LIMITS.tools && <Button variant="ghost" className={styles.addButton} icon={<Plus aria-hidden />} onClick={() => onChange([...list, { toolId: null, modelName: '' }])}>도구 더하기</Button>}
       <FieldError id="tools" message={error} />
+      <ToolRequest tools={tools} />
     </fieldset>
   )
 }
