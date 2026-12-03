@@ -1,7 +1,8 @@
-import { screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
+import { meQueryKey } from '../../features/auth'
 import { mockApi, renderRoutes } from '../../test/render'
 import WikiNewPage from '../wiki-new/WikiNewPage'
 import WikiEditPage from './WikiEditPage'
@@ -110,10 +111,24 @@ describe('위키 편집', () => {
     expect(await screen.findByRole('heading', { name: '지금은 고칠 수 없어요' })).toBeInTheDocument()
   })
 
-  it('임시 저장본이 있으면 이어서 쓸지 묻는다', async () => {
-    localStorage.setItem('seomeoki.wiki.edit.맞춤-지침', JSON.stringify({ savedAt: new Date().toISOString(), fields: { title: '맞춤 지침', kind: 'FEATURE', body: '저장해 둔 본문', summary: '' }, baseRevisionNo: 3 }))
+  it.each([
+    ['/wiki/new', 'seomeoki.wiki.new', ''],
+    ['/wiki/맞춤-지침/edit', 'seomeoki.wiki.edit.맞춤-지침', '첫 줄\n둘째 줄'],
+  ])('%s에서 회원을 변경해도 작성자의 임시 저장본만 복구한다', async (path, legacyKey, initialBody) => {
+    localStorage.setItem(legacyKey, JSON.stringify({ savedAt: new Date().toISOString(), fields: { title: '', kind: null, body: '이전 공용 초안', summary: '' } }))
     setup()
-    renderRoutes(routes, '/wiki/맞춤-지침/edit')
+    const { client } = renderRoutes(routes, path)
+    const body = await screen.findByRole('textbox', { name: '본문' })
+    expect(body).toHaveValue(initialBody)
+    expect(screen.queryByRole('button', { name: '이어서 쓰기' })).not.toBeInTheDocument()
+    await userEvent.clear(body)
+    await userEvent.type(body, '저장해 둔 본문')
+    await screen.findByText(/임시 저장됨/, {}, { timeout: 3000 })
+    client.setQueryData(meQueryKey, me({ id: 2 }))
+    await waitFor(() => expect(screen.getByRole('textbox', { name: '본문' })).toHaveValue(initialBody))
+    expect(screen.queryByRole('button', { name: '새로 쓰기' })).not.toBeInTheDocument()
+    cleanup()
+    renderRoutes(routes, path)
     await userEvent.click(await screen.findByRole('button', { name: '이어서 쓰기' }))
     expect(screen.getByRole('textbox', { name: '본문' })).toHaveValue('저장해 둔 본문')
   })

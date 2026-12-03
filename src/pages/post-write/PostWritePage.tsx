@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, Bell, Lock } from 'lucide-react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { rememberReturnTo, useMe } from '../../features/auth'
+import { rememberReturnTo, useMe, type Me } from '../../features/auth'
 import { POST_TYPES, type PostType } from '../../features/post'
 import { clearDraft, emptyForm, latestDraft, readDraft, type Draft, type PostForm as Form } from '../../features/post/write/form'
 import { PostForm } from '../../features/post/write/PostForm'
@@ -39,17 +39,17 @@ export default function PostWritePage() {
       </div>
     )
   }
-  return <Writer />
+  return <Writer key={me.id} me={me} />
 }
 
-function Writer() {
+function Writer({ me }: { me: Me }) {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const { data: topics } = useTopics()
   const asked = params.get('type') as PostType | null
   const fixedType = asked && POST_TYPES.includes(asked) ? asked : null
   const [started, setStarted] = useState<{ form: Form; savedAt?: string } | null>(null)
-  const [draft, setDraft] = useState<Draft | null>(() => latestDraft(POST_TYPES))
+  const [draft, setDraft] = useState<Draft | null>(() => latestDraft(me.id, POST_TYPES))
   const [choice, setChoice] = useState<PostType | null>(null)
 
   // 주제별 공간과 검색에서 넘어온 주제와 제목을 채운다
@@ -63,14 +63,14 @@ function Writer() {
     return form
   }
 
-  if (started) return <PostForm initial={started.form} savedAt={started.savedAt} onBack={() => {
-    setDraft(latestDraft(POST_TYPES))
+  if (started) return <PostForm me={me} initial={started.form} savedAt={started.savedAt} onBack={() => {
+    setDraft(latestDraft(me.id, POST_TYPES))
     setStarted(null)
   }} />
 
   if (fixedType) {
     if (params.get('topic') && !topics) return <p className={styles.status} role="status">불러오는 중이에요</p>
-    return <FixedWriter type={fixedType} prefill={prefill} />
+    return <FixedWriter key={fixedType} me={me} type={fixedType} prefill={prefill} />
   }
 
   return (
@@ -90,8 +90,8 @@ function Writer() {
             <div className={styles.draftActions}>
               <Button variant="ghost" onClick={() => setStarted({ form: draft.form, savedAt: draft.savedAt })}>이어서 쓰기</Button>
               <Button variant="ghost" onClick={() => {
-                clearDraft(draft.form.type)
-                setDraft(latestDraft(POST_TYPES))
+                clearDraft(me.id, draft.form.type)
+                setDraft(latestDraft(me.id, POST_TYPES))
               }}>지우기</Button>
             </div>
           </div>
@@ -116,12 +116,12 @@ function Writer() {
 }
 
 // 유형이 정해진 주소로 들어오면 바로 양식을 연다. 넘어온 값이 없으면 같은 유형의 임시 저장본부터 쓴다
-function FixedWriter({ type, prefill }: { type: PostType; prefill: (type: PostType) => Form }) {
+function FixedWriter({ me, type, prefill }: { me: Me; type: PostType; prefill: (type: PostType) => Form }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [start] = useState(() => {
-    const saved = !params.get('title') && !params.get('topic') ? readDraft(type) : null
+    const saved = !params.get('title') && !params.get('topic') ? readDraft(me.id, type) : null
     return { form: saved?.form ?? prefill(type), savedAt: saved?.savedAt }
   })
-  return <PostForm initial={start.form} savedAt={start.savedAt} onBack={() => navigate(-1)} />
+  return <PostForm me={me} initial={start.form} savedAt={start.savedAt} onBack={() => navigate(-1)} />
 }

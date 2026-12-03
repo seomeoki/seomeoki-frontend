@@ -2,6 +2,8 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
+import { meQueryKey } from '../../features/auth'
+import { emptyForm } from '../../features/post/write/form'
 import { mockApi, renderRoutes, unauthorized } from '../../test/render'
 import PostEditPage from '../post-edit/PostEditPage'
 import PostWritePage from './PostWritePage'
@@ -128,14 +130,25 @@ describe('글쓰기', () => {
     expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('처음 써 봐요')
   })
 
-  it('쓰는 내용은 임시 저장되고 다시 들어오면 이어서 쓸 수 있다', async () => {
+  it('유형으로 바로 들어가도 작성자의 임시 저장본만 읽고 같은 회원이 다시 쓸 수 있다', async () => {
     setup()
     const user = userEvent.setup()
-    renderRoutes(routes, '/write?type=TIP')
+    localStorage.setItem('seomeoki.draft.TIP', JSON.stringify({ savedAt: new Date().toISOString(), form: { ...emptyForm('TIP'), body: '이전 공용 초안' } }))
+    const { client } = renderRoutes(routes, '/write?type=TIP')
+    expect(await screen.findByRole('textbox', { name: '내용' })).toHaveValue('')
     await user.type(await screen.findByRole('textbox', { name: '내용' }), '회의록은 표로')
     expect(await screen.findByText(/임시 저장함/, {}, { timeout: 2000 })).toBeInTheDocument()
 
+    client.setQueryData(meQueryKey, { ...me, id: 2 })
+    await waitFor(() => expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue(''))
     cleanup()
+    setup({ viewer: { ...me, id: 2 } })
+    renderRoutes(routes, '/write')
+    await screen.findByText('어떤 글을 쓸까요')
+    expect(screen.queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
+
+    cleanup()
+    setup()
     renderRoutes(routes, '/write')
     expect(await screen.findByText('임시 저장한 글이 있어요')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '이어서 쓰기' }))
