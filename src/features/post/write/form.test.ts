@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { emptyForm, findSecrets, isBlank, toRequest, validate } from './form'
+import { joinQuestion, questionParts } from '../question'
+import { emptyForm, findSecrets, isBlank, postBody, toRequest, validate } from './form'
 
 describe('글쓰기 양식', () => {
   it('유형마다 필수 항목을 검사한다', () => {
@@ -34,6 +35,27 @@ describe('글쓰기 양식', () => {
 
   it('인증 키처럼 보이는 줄을 찾는다', () => {
     expect(findSecrets({ ...emptyForm('STORY'), body: '안녕\nsk-abcdefghijklmnopqrstu' })).toEqual([{ field: 'body', message: '2번째 줄에 인증 키처럼 보이는 값이 있어요' }])
+  })
+
+  it('질문의 두 입력과 소제목을 합쳐서 본문 길이를 검사한다', () => {
+    const form = { ...emptyForm('QUESTION'), body: '첫 질문', attempts: '다시 실행했어요' }
+    expect(toRequest(form, undefined, false).body).toBe('첫 질문\n\n## 해 본 것\n\n다시 실행했어요')
+    expect(postBody({ ...form, attempts: ' ' })).toBe('첫 질문')
+    expect(isBlank({ ...form, body: '' })).toBe(false)
+    const boundary = { ...form, body: '가'.repeat(20000 - postBody({ ...form, body: '' }).length) }
+    expect(validate(boundary).attempts).toBeUndefined()
+    expect(validate({ ...boundary, attempts: boundary.attempts + '나' }).attempts).toBeTruthy()
+  })
+
+  it('이미 저장한 본문은 소제목을 직접 적어도 나누지 않는다', () => {
+    const body = '사용 예시\n\n## 해 본 것\n\n직접 쓴 제목'
+    expect(questionParts(body)).toEqual({ body })
+    expect(questionParts(body, 1)).toEqual({ body })
+    const problem = String.fromCodePoint(0x20000) + ' ' + body
+    const attempts = '다른 시도\n\n## 해 본 것\n\n직접 쓴 두 번째 제목'
+    const joined = joinQuestion('  ' + problem + '  ', attempts)
+    expect(joined.questionAttemptsOffset).toBe(problem.length)
+    expect(questionParts(joined.body, joined.questionAttemptsOffset)).toEqual({ body: problem, attempts })
   })
 
   it('레시피에 고른 도구마다 모델명이 필요하고 다른 글은 모델명을 비울 수 있다', () => {

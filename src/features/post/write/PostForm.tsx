@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, TriangleAlert } from 'lucide-react'
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
 import { ApiError, type FieldError as ServerFieldError } from '../../../shared/api'
-import { Markdown } from '../../../shared/markdown/Markdown'
+import { PostBody } from '../PostBody'
 import { copyText } from '../../../shared/lib/clipboard'
 import { Button, ConfirmModal, Input, SecretConfirm, Select, Tag, Textarea, iconButtonClass, useToast } from '../../../shared/ui'
 import type { Me } from '../../auth'
@@ -13,7 +13,7 @@ import { useSavedPosts, useUserTried } from '../../user'
 import { devStageLabel, postKey, type DevStage, type Recipe } from '../detail'
 import { difficultyLabel, postTypeLabel, type Difficulty, type PostType } from '../types'
 import {
-  FIELD_ORDER, LIMITS, clearDraft, createPost, fieldLabel, findSecrets, isBlank, modelErrors, saveDraft, serverField, updatePost, validate,
+  FIELD_ORDER, LIMITS, clearDraft, createPost, fieldLabel, findSecrets, isBlank, modelErrors, postBody, saveDraft, serverField, updatePost, validate,
   type FormErrors, type OptionalPostField, type PostForm as Form, type RecipeFields,
 } from './form'
 import { ImagesField, PromptField, StepsField, TagInput, ToolsField } from './fields'
@@ -291,11 +291,15 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
               value={form.body}
               onChange={(e) => set({ body: e.target.value })}
               error={errors.body}
-              helper={t === 'QUESTION' ? '오류 문구와 이미 해 본 방법을 적으면 같은 답을 덜 받아요. Markdown을 쓸 수 있어요' : t === 'RESULT' ? '어떻게 만들었는지 적으면 따라 하기 쉬워요. Markdown을 쓸 수 있어요' : 'Markdown을 쓸 수 있어요. 미리보기에서 확인해 보세요'}
+              helper={t === 'QUESTION' ? '오류 문구가 있으면 그대로 붙여 넣어 주세요' : t === 'RESULT' ? '어떻게 만들었는지 적으면 따라 하기 쉬워요. Markdown을 쓸 수 있어요' : 'Markdown을 쓸 수 있어요. 미리보기에서 확인해 보세요'}
             />
           )}
 
           {t === 'RESULT' && <UsedRecipeSelect value={form.usedRecipeId} onChange={(usedRecipeId) => set({ usedRecipeId })} error={errors.usedRecipe} nickname={me.nickname ?? ''} />}
+
+          {t === 'QUESTION' && (
+            <Textarea id="attempts" label="해 본 것" helper="이미 해 본 방법을 적으면 같은 답을 덜 받아요" rows={4} maxLength={LIMITS.body} value={form.attempts ?? ''} onChange={(e) => set({ attempts: e.target.value })} error={errors.attempts} />
+          )}
 
           <Select
             id="topic"
@@ -399,7 +403,8 @@ function Preview({ form, devTopic }: { form: Form; devTopic: boolean }) {
         tried: { successCount: 0, failCount: 0, lastSuccessAt: null }, sourceRecipe: r.sourceRecipe ?? null,
       }
     : null
-  const isEmpty = !form.title.trim() && !form.body.trim() && !r.prompt.trim() && !r.sourceRecipe
+  const body = postBody(form)
+  const isEmpty = !form.title.trim() && !body.trim() && !r.prompt.trim() && !r.sourceRecipe
 
   if (isEmpty) return <p className={styles.help}>아직 미리 볼 내용이 없어요. 작성 탭에서 내용을 적어 주세요</p>
 
@@ -422,7 +427,7 @@ function Preview({ form, devTopic }: { form: Form; devTopic: boolean }) {
         <RecipeView postId={0} recipe={recipe} imageUrls={form.imageUrls} loggedIn preview />
       ) : (
         <>
-          {form.body && <Markdown>{form.body}</Markdown>}
+          <PostBody body={form.body} attempts={form.type === 'QUESTION' ? form.attempts : undefined} />
           {form.imageUrls.map((url, i) => <img key={url} className={styles.previewImage} src={url} alt={`첨부 이미지 ${i + 1}`} />)}
         </>
       )}

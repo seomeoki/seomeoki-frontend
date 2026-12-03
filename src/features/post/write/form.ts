@@ -1,5 +1,6 @@
 import { api, ApiError } from '../../../shared/api'
 import type { DevStage, PostDetail, RecipeReference } from '../detail'
+import { joinQuestion, questionParts } from '../question'
 import type { Difficulty, PostType } from '../types'
 
 export type ToolRow = { toolId: number | null; modelName: string }
@@ -21,6 +22,7 @@ export type PostForm = {
   type: PostType
   title: string
   body: string
+  attempts?: string
   topicId: number | null
   tools: ToolRow[]
   tags: string[]
@@ -39,13 +41,17 @@ export function emptyForm(type: PostType): PostForm {
   return { type, title: '', body: '', topicId: null, tools: type === 'RECIPE' || type === 'QUESTION' ? [{ toolId: null, modelName: '' }] : [], tags: [], imageUrls: [], usedRecipeId: null, recipe: emptyRecipe() }
 }
 
+export function postBody(form: PostForm) {
+  return form.type === 'QUESTION' ? joinQuestion(form.body, form.attempts).body : form.body
+}
+
 // 수정 화면은 상세 응답으로 양식을 채운다
 export function fromPost(post: PostDetail): PostForm {
   const r = post.recipe
   return {
     type: post.type,
     title: post.title ?? '',
-    body: post.body,
+    ...(post.type === 'QUESTION' ? questionParts(post.body, post.questionAttemptsOffset) : { body: post.body }),
     topicId: post.topicId,
     tools: post.tools.map((t) => ({ toolId: t.id, modelName: t.modelName ?? '' })),
     tags: post.tags,
@@ -76,10 +82,12 @@ function optionalChange<T>(value: T | null, original: T | null | undefined, rese
 export function toRequest(form: PostForm, original: PostForm | undefined, devTopic: boolean, confirm?: boolean, resend?: ReadonlySet<OptionalPostField>) {
   const recipe = form.type === 'RECIPE'
   const r = form.recipe
+  const question = form.type === 'QUESTION' ? joinQuestion(form.body, form.attempts) : undefined
   return {
     type: original ? undefined : form.type,
     title: optionalChange(form.title.trim() || null, original ? original.title.trim() || null : undefined, resend?.has('title')),
-    body: opt(form.body) ?? (recipe || original ? undefined : ''),
+    body: opt(question?.body ?? form.body) ?? (recipe || original ? undefined : ''),
+    questionAttemptsOffset: question?.questionAttemptsOffset,
     topicId: optionalChange(form.topicId, original?.topicId, resend?.has('topicId')),
     tools: form.tools.filter((t) => t.toolId !== null).map((t) => ({ toolId: t.toolId, modelName: opt(t.modelName) })),
     tags: form.tags,
@@ -115,6 +123,7 @@ export function validate(form: PostForm): FormErrors {
   if ((t === 'RECIPE' || t === 'QUESTION') && !form.title.trim()) e.title = '제목을 적어 주세요'
   if (form.title.length > LIMITS.title) e.title = `제목은 ${LIMITS.title}자까지 적을 수 있어요`
   if (t !== 'RECIPE' && !form.body.trim()) e.body = t === 'QUESTION' ? '무엇이 막혔는지 적어 주세요' : '내용을 적어 주세요'
+  if (t === 'QUESTION' && postBody(form).trim().length > LIMITS.body) e.attempts = '두 입력을 합친 본문이 20,000자를 넘어요. 내용을 줄여 주세요'
   if (t === 'RECIPE') {
     Object.assign(e, modelErrors(form.tools))
     if (!r.summary.trim()) e.summary = '한 줄 소개를 적어 주세요'
@@ -130,10 +139,11 @@ export function validate(form: PostForm): FormErrors {
 }
 
 // 화면 위에서 아래 순서. 첫 오류로 포커스를 옮길 때 쓴다
-export const FIELD_ORDER = ['title', 'summary', 'sourceRecipe', 'images', 'body', 'topic', 'tools', ...Array.from({ length: LIMITS.tools }, (_, index) => `model-${index}`), 'difficulty', 'prompt', 'resultText', 'resultLink']
+export const FIELD_ORDER = ['title', 'summary', 'sourceRecipe', 'images', 'body', 'attempts', 'topic', 'tools', ...Array.from({ length: LIMITS.tools }, (_, index) => `model-${index}`), 'difficulty', 'prompt', 'resultText', 'resultLink']
 
 // 서버 오류의 입력 이름을 양식 칸으로 바꾼다
 export function serverField(field: string) {
+  if (field === 'questionAttemptsOffset') return 'attempts'
   if (field === 'recipe.sourceRecipeId') return 'sourceRecipe'
   if (field.startsWith('recipe.steps')) return 'steps'
   if (field.startsWith('recipe.')) return field.slice(7)
@@ -145,6 +155,7 @@ export function serverField(field: string) {
 }
 
 export const fieldLabel: Record<string, string> = {
+  attempts: '해 본 것',
   title: '제목', body: '본문', summary: '한 줄 소개', prerequisites: '준비물', prompt: '프롬프트', steps: '진행 단계', resultText: '결과 글', troubleshooting: '잘 안될 때',
 }
 
@@ -153,6 +164,7 @@ const SECRET = /(sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30
 
 export function findSecrets(form: PostForm) {
   const fields: [string, string][] = [['title', form.title], ['body', form.body]]
+  if (form.type === 'QUESTION' && form.attempts) fields.push(['attempts', form.attempts])
   if (form.type === 'RECIPE') {
     const r = form.recipe
     fields.push(['summary', r.summary], ['prerequisites', r.prerequisites], ['prompt', r.prompt], ['resultText', r.resultText], ['troubleshooting', r.troubleshooting])
