@@ -43,12 +43,15 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
   const [reporting, setReporting] = useState<number | null>(null)
   const [pending, setPending] = useState(false)
   const noun = question ? '답변' : '댓글'
-  const all = flatten(comments.data ?? [])
+  const threads = comments.data ?? []
+  const all = flatten(threads)
   const visible = all.filter((c) => !c.removed)
   const participants = [...(postAuthor ? [postAuthor] : []), ...visible.map((c) => c.author).filter((a): a is Author => Boolean(a))]
   const known = new Set(participants.map((a) => a.nickname))
   const isQuestionAuthor = question && Boolean(me && me.id === postAuthorId)
-  const accepted = acceptedCommentId ? all.find((c) => c.id === acceptedCommentId && !c.removed) : undefined
+  const accepted = question ? visible.find((c) => c.id === acceptedCommentId) : undefined
+  const acceptedThread = accepted && threads.find((c) => c.id === (accepted.parentId ?? accepted.id))
+  const others = threads.filter((c) => c !== acceptedThread)
 
   // 알림에서 #comment-번호로 오면 그 댓글로 옮긴다
   useEffect(() => {
@@ -56,7 +59,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
     const target = document.getElementById(hash.slice(1))
     target?.scrollIntoView({ block: 'center' })
     target?.focus({ preventScroll: true })
-  }, [comments.data, hash])
+  }, [comments.data, hash, acceptedCommentId])
 
   async function refresh() {
     await Promise.all([
@@ -87,6 +90,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
       if (typeof postId === 'number') await acceptComment(postId, accepting.id)
       await refresh()
       toast({ kind: 'success', message: '답변을 채택했어요' })
+      requestAnimationFrame(() => document.getElementById(`comment-${accepting.id}`)?.focus())
     } catch (error) {
       toast({ kind: 'error', message: error instanceof ApiError && error.code === 'CANNOT_ACCEPT_OWN' ? '내 답변은 채택할 수 없어요' : '채택하지 못했어요. 잠시 뒤 다시 시도해 주세요' })
     } finally {
@@ -208,18 +212,16 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
     )
   }
 
-  const others = (comments.data ?? []).filter((c) => c.id !== accepted?.id || !question)
-
   return (
     <section className={styles.section} aria-labelledby="comments-title">
-      {question && accepted && (
+      {acceptedThread && (
         <div className={styles.acceptedBox}>
           <h2 className="text-headline">채택된 답변</h2>
-          <div className={styles.acceptedItem}>{renderItem(accepted, accepted.parentId !== null)}</div>
+          <ul className={`${styles.list} ${styles.acceptedItem}`}>{renderThread(acceptedThread)}</ul>
         </div>
       )}
       <h2 id="comments-title" className="text-headline">
-        {question && accepted ? `다른 답변 ${visible.length - 1}` : `${noun} ${visible.length}`}
+        {acceptedThread ? `다른 답변 ${flatten(others).filter((c) => !c.removed).length}` : `${noun} ${visible.length}`}
       </h2>
 
       {comments.isPending ? (
@@ -230,11 +232,11 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
           <p>{noun}을 불러오지 못했어요</p>
           <Button variant="secondary" onClick={() => comments.refetch()}>다시 시도</Button>
         </div>
-      ) : others.length === 0 && !accepted ? (
+      ) : threads.length === 0 ? (
         <p className={styles.empty}>아직 {noun}이 없어요. 첫 {noun}을 남겨 주세요</p>
-      ) : (
+      ) : others.length > 0 ? (
         <ul className={styles.list}>{others.map(renderThread)}</ul>
-      )}
+      ) : null}
 
       {me?.nickname ? (
         <CommentForm

@@ -89,6 +89,24 @@ describe('써봤어요', () => {
     expect(screen.getByRole('heading', { name: '써봤어요 남기기를 그만둘까요?' })).toBeInTheDocument()
   })
 
+  it('새 한마디와 기존 한마디를 고칠 때 같은 500자 제한을 적용한다', async () => {
+    const calls = setup({ items: [{ ...record(6, 1, true), note: '가'.repeat(501) }] })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '내 써봤어요 기록 더 보기' }))
+    await user.click(screen.getByRole('menuitem', { name: '수정하기' }))
+    const note = screen.getByRole('textbox', { name: '한마디 (선택)' })
+    expect(note).toHaveAttribute('maxlength', '500')
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    expect(screen.getByText('한마디는 500자까지 적을 수 있어요')).toBeVisible()
+    expect(note).toHaveFocus()
+    expect(calls).toHaveLength(0)
+    await user.clear(note)
+    await user.paste('나'.repeat(501))
+    expect(note).toHaveValue('나'.repeat(500))
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await waitFor(() => expect(calls[0]).toContain('나'.repeat(500)))
+  })
+
   it('내 기록을 고치고 지운다', async () => {
     const calls = setup()
     const user = userEvent.setup()
