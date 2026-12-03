@@ -2,6 +2,8 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
+import { meQueryKey } from '../../features/auth'
+import { emptyForm } from '../../features/post/write/form'
 import { mockApi, renderRoutes, unauthorized } from '../../test/render'
 import PostEditPage from '../post-edit/PostEditPage'
 import PostWritePage from './PostWritePage'
@@ -25,9 +27,9 @@ const routes = [{
   ],
 }]
 
-type Setup = { viewer?: object | null; create?: (body: Record<string, unknown>) => Response }
+type Setup = { viewer?: object | null; create?: (body: Record<string, unknown>) => Response; update?: (body: Record<string, unknown>) => Response }
 
-function setup({ viewer = me, create }: Setup = {}) {
+function setup({ viewer = me, create, update }: Setup = {}) {
   const sent: Record<string, unknown>[] = []
   mockApi((url, init) => {
     const path = url.pathname.replace('/api/v1', '')
@@ -49,8 +51,9 @@ function setup({ viewer = me, create }: Setup = {}) {
     if (path === '/posts/30' && method === 'GET') return Response.json(detail())
     if (path === '/posts/40' && method === 'GET') return Response.json(detail({ id: 40, author: { id: 9, nickname: '남', profileImageUrl: null, withdrawn: false } }))
     if (path === '/posts/30' && method === 'PATCH') {
-      sent.push(JSON.parse(String(init.body)))
-      return Response.json(detail())
+      const body = JSON.parse(String(init.body))
+      sent.push(body)
+      return update ? update(body) : Response.json(detail())
     }
   })
   return sent
@@ -155,14 +158,25 @@ describe('글쓰기', () => {
     expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('처음 써 봐요')
   })
 
-  it('쓰는 내용은 임시 저장되고 다시 들어오면 이어서 쓸 수 있다', async () => {
+  it('유형으로 바로 들어가도 작성자의 임시 저장본만 읽고 같은 회원이 다시 쓸 수 있다', async () => {
     setup()
     const user = userEvent.setup()
-    renderRoutes(routes, '/write?type=TIP')
+    localStorage.setItem('seomeoki.draft.TIP', JSON.stringify({ savedAt: new Date().toISOString(), form: { ...emptyForm('TIP'), body: '이전 공용 초안' } }))
+    const { client } = renderRoutes(routes, '/write?type=TIP')
+    expect(await screen.findByRole('textbox', { name: '내용' })).toHaveValue('')
     await user.type(await screen.findByRole('textbox', { name: '내용' }), '회의록은 표로')
     expect(await screen.findByText(/임시 저장함/, {}, { timeout: 2000 })).toBeInTheDocument()
 
+    client.setQueryData(meQueryKey, { ...me, id: 2 })
+    await waitFor(() => expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue(''))
     cleanup()
+    setup({ viewer: { ...me, id: 2 } })
+    renderRoutes(routes, '/write')
+    await screen.findByText('어떤 글을 쓸까요')
+    expect(screen.queryByRole('button', { name: '지우기' })).not.toBeInTheDocument()
+
+    cleanup()
+    setup()
     renderRoutes(routes, '/write')
     expect(await screen.findByText('임시 저장한 글이 있어요')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '이어서 쓰기' }))
@@ -188,7 +202,9 @@ describe('글 수정', () => {
     await user.type(body, ' 더함')
     await user.click(screen.getByRole('button', { name: '저장' }))
     expect(await screen.findByText('글 상세 화면')).toBeInTheDocument()
-    expect(sent[0]).toMatchObject({ title: '제목', body: '본문 더함', tags: ['영어'] })
+    expect(sent[0]).toMatchObject({ body: '본문 더함', tags: ['영어'] })
+    expect(sent[0]).not.toHaveProperty('title')
+    expect(sent[0]).not.toHaveProperty('topicId')
     expect(sent[0].type).toBeUndefined()
   })
 
@@ -196,5 +212,26 @@ describe('글 수정', () => {
     setup()
     renderRoutes(routes, '/posts/40/edit')
     expect(await screen.findByRole('heading', { name: '글을 쓴 사람만 고칠 수 있어요' })).toBeInTheDocument()
+  })
+
+  it('저장 응답이 끊긴 뒤 제목을 원래대로 되돌리면 이전에 전송한 제목만 다시 보낸다', async () => {
+    let storedTitle: unknown = '제목'
+    const sent = setup({ update: (body) => {
+      if ('title' in body) storedTitle = body.title
+      if (storedTitle === null) throw new TypeError('응답 연결 끊김')
+      return Response.json(detail({ title: storedTitle }))
+    } })
+    const user = userEvent.setup()
+    renderRoutes(routes, '/posts/30/edit')
+    const title = await screen.findByRole('textbox', { name: '제목 (선택)' })
+    await user.clear(title)
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    expect(await screen.findByText('저장하지 못했어요')).toBeInTheDocument()
+    expect(storedTitle).toBeNull()
+    await user.type(title, '제목')
+    await user.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(await screen.findByText('글 상세 화면')).toBeInTheDocument()
+    expect(storedTitle).toBe('제목')
+    expect(sent[1]).not.toHaveProperty('topicId')
   })
 })

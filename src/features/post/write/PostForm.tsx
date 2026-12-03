@@ -6,7 +6,7 @@ import { ApiError, type FieldError as ServerFieldError } from '../../../shared/a
 import { Markdown } from '../../../shared/markdown/Markdown'
 import { copyText } from '../../../shared/lib/clipboard'
 import { Button, ConfirmModal, Input, SecretConfirm, Select, Tag, Textarea, iconButtonClass, useToast } from '../../../shared/ui'
-import { useMe } from '../../auth'
+import type { Me } from '../../auth'
 import { RecipeView } from '../../recipe/RecipeView'
 import { useTools, useTopics } from '../../topic/api'
 import { useSavedPosts, useUserTried } from '../../user'
@@ -14,7 +14,7 @@ import { devStageLabel, postKey, type DevStage, type Recipe } from '../detail'
 import { difficultyLabel, postTypeLabel, type Difficulty, type PostType } from '../types'
 import {
   FIELD_ORDER, LIMITS, clearDraft, createPost, fieldLabel, findSecrets, isBlank, modelErrors, saveDraft, serverField, updatePost, validate,
-  type FormErrors, type PostForm as Form, type RecipeFields,
+  type FormErrors, type OptionalPostField, type PostForm as Form, type RecipeFields,
 } from './form'
 import { ImagesField, PromptField, StepsField, TagInput, ToolsField } from './fields'
 import { SourceRecipeField } from './SourceRecipeField'
@@ -24,6 +24,7 @@ const writeTitle: Record<PostType, string> = { STORY: '이야기 쓰기', TIP: '
 const objectLabel: Record<PostType, string> = { STORY: '이야기를', TIP: '팁을', RECIPE: '레시피를', QUESTION: '질문을', RESULT: '결과물을' }
 
 type Props = {
+  me: Me
   initial: Form
   // 수정이면 글 번호
   postId?: number
@@ -34,9 +35,8 @@ type Props = {
 const time = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' })
 
 // 글쓰기와 글 수정이 함께 쓰는 양식
-export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: Props) {
+export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack }: Props) {
   const editing = postId !== undefined
-  const { data: me } = useMe()
   const { data: topics = [] } = useTopics()
   const { data: tools = [] } = useTools()
   const navigate = useNavigate()
@@ -50,6 +50,7 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
   const [sending, setSending] = useState(false)
   const [savedAt, setSavedAt] = useState(initialSavedAt)
   const leaving = useRef(false)
+  const resend = useRef(new Set<OptionalPostField>())
   const t = form.type
   const r = form.recipe
   const devTopic = topics.find((x) => x.id === form.topicId)?.slug === 'development'
@@ -64,11 +65,11 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
   useEffect(() => {
     if (editing || isBlank(form)) return
     const timer = setTimeout(() => {
-      const at = saveDraft(form)
+      const at = saveDraft(me.id, form)
       if (at) setSavedAt(at)
     }, 1000)
     return () => clearTimeout(timer)
-  }, [form, editing])
+  }, [form, editing, me.id])
 
   const set = (patch: Partial<Form>) => {
     setForm((f) => ({ ...f, ...patch }))
@@ -116,9 +117,9 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
     setSecret(null)
     setSending(true)
     try {
-      const saved = editing ? await updatePost(postId, form, devTopic, confirm) : await createPost(form, devTopic, confirm)
+      const saved = editing ? await updatePost(postId, form, initial, devTopic, resend.current, confirm) : await createPost(form, devTopic, confirm)
       leaving.current = true
-      if (!editing) clearDraft(t)
+      if (!editing) clearDraft(me.id, t)
       queryClient.setQueryData(postKey(saved.id), saved)
       queryClient.invalidateQueries({ queryKey: ['posts'] })
       queryClient.invalidateQueries({ queryKey: ['profile'] })
@@ -248,7 +249,7 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
             />
           )}
 
-          {t === 'RESULT' && <UsedRecipeSelect value={form.usedRecipeId} onChange={(usedRecipeId) => set({ usedRecipeId })} error={errors.usedRecipe} nickname={me?.nickname ?? ''} />}
+          {t === 'RESULT' && <UsedRecipeSelect value={form.usedRecipeId} onChange={(usedRecipeId) => set({ usedRecipeId })} error={errors.usedRecipe} nickname={me.nickname ?? ''} />}
 
           <Select
             id="topic"
