@@ -28,12 +28,13 @@ export function AgentsPanel() {
   return (
     <section className={styles.panel} aria-labelledby="admin-title">
       <h1 id="admin-title" className="text-title-2" tabIndex={-1}>에이전트 관리</h1>
-      <label className={styles.agentFilter}>상태
-        <select value={filter ?? ''} onChange={(event) => changeFilter(event.target.value)}>
+      <div className={styles.agentFilter}>
+        <label htmlFor="admin-agent-status">상태</label>
+        <select id="admin-agent-status" value={filter ?? ''} onChange={(event) => changeFilter(event.target.value)}>
           <option value="">전체</option>
           {statusValues.map((value) => <option key={value} value={value}>{labels[value]}</option>)}
         </select>
-      </label>
+      </div>
       {query.isPending ? <p role="status">에이전트를 불러오는 중이에요</p>
         : query.isError && !query.data ? <div role="alert">에이전트를 불러오지 못했어요 <Button variant="secondary" onClick={() => query.refetch()}>다시 시도</Button></div>
         : !items.length ? <p>이 상태의 에이전트가 없어요</p> : (
