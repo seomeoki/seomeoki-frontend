@@ -38,6 +38,9 @@ function setup({ viewer = null as object | null, detail = post() as object, stat
     if (path === '/posts/7' && init.method === 'DELETE') return new Response(null, { status: 204 })
     if (path === '/posts/7/like') return like === 204 ? new Response(null, { status: 204 }) : Response.json({ code: 'X', message: '실패' }, { status: like })
     if (path === '/posts/7/copy') return new Response(null, { status: 204 })
+    if (path === '/posts/7/verify' && init.method === 'POST') {
+      return Response.json({ ...recipe, verifiedAt: '2026-12-02T12:00:00Z' })
+    }
   })
   return calls
 }
@@ -45,6 +48,17 @@ function setup({ viewer = null as object | null, detail = post() as object, stat
 afterEach(() => vi.unstubAllGlobals())
 
 describe('레시피 상세', () => {
+  it.each(['NORMAL', 'NEEDS_RECHECK'])('작성자가 %s 레시피를 다시 확인하면 서버의 날짜를 표시한다', async (staleStatus) => {
+    const calls = setup({ viewer: { ...me, id: author.id }, detail: post({ recipe: { ...recipe, staleStatus } }) })
+    renderRoutes(routes, '/posts/7')
+    const verify = await screen.findByRole('button', { name: '지금도 되는지 확인했어요' })
+    expect(screen.getByText(/11월 28일에 확인함/)).toBeVisible()
+    await userEvent.click(verify)
+    expect(await screen.findByText(/12월 2일에 확인함/)).toBeVisible()
+    expect(calls).toContain('POST /posts/7/verify')
+    expect(screen.queryByText('다시 확인이 필요한 레시피예요')).not.toBeInTheDocument()
+  })
+
   it('빈칸을 채운 값으로 복사하고 비운 빈칸 수를 알린다', async () => {
     const calls = setup()
     const user = userEvent.setup()
@@ -53,6 +67,7 @@ describe('레시피 상세', () => {
 
     expect(await screen.findByRole('heading', { name: '영어 단어 시험 문제 만들기' })).toBeInTheDocument()
     expect(screen.getByText('됐어요 23')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '지금도 되는지 확인했어요' })).not.toBeInTheDocument()
     expect(screen.getByText('빈칸 2개를 채워 주세요')).toBeInTheDocument()
 
     await user.type(screen.getAllByPlaceholderText('여기에 적어 주세요')[0], '영어')
