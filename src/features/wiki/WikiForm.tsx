@@ -333,6 +333,7 @@ export function WikiForm({ me, doc, initial }: Props) {
         helper={`수정 이력에 한 줄로 남아요. ${fields.summary.length}/${WIKI_SUMMARY_MAX}`}
       />
 
+      <p className={styles.muted}>저장하면 본문과 수정 이력이 공개되고 다른 회원이 편집할 수 있어요. <Link to="/guide/license" target="_blank" rel="noopener">위키 기여 조건 보기</Link></p>
       <div className={styles.footer}>
         <Button variant="secondary" onClick={back}>취소</Button>
         <Button onClick={() => submit()} loading={sending}>저장</Button>

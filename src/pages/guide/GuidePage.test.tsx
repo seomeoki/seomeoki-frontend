@@ -10,14 +10,27 @@ import GuidePage from './GuidePage'
 afterEach(() => vi.unstubAllGlobals())
 
 describe('안내', () => {
-  it('네 문서를 보여 주고 서로 오간다', async () => {
+  it('종전 방침을 직접 열고 현재 방침으로 돌아간다', async () => {
+    mockApi(() => unauthorized())
+    renderRoutes([
+      { path: '/guide/previous/:doc', element: <GuidePage /> },
+      { path: '/guide/:doc', element: <GuidePage /> },
+    ], '/guide/previous/privacy')
+    expect(await screen.findByRole('heading', { level: 1, name: '이전 개인정보 처리방침' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: '현재 안내 보기' }))
+    expect(await screen.findByRole('heading', { level: 1, name: '개인정보 처리방침' })).toBeInTheDocument()
+  })
+
+  it('위키 재사용 안내와 권리침해 절차를 로그인 없이 확인한다', async () => {
     mockApi(() => unauthorized())
     const { router } = renderRoutes([{ path: '/guide/:doc', element: <GuidePage /> }], '/guide/rules')
     expect(await screen.findByRole('heading', { name: '이용 규칙', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '이용 규칙' })).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(screen.getByRole('link', { name: '위키 공개 라이선스' }))
+    await userEvent.click(screen.getByRole('link', { name: '위키 기여와 재사용' }))
     expect(router.state.location.pathname).toBe('/guide/license')
-    expect(await screen.findByText(/종류와 버전, 원문은 운영자가 확정한 뒤/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '써머키 밖에서 이용할 때' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: '권리침해 신고와 이의제기' }))
+    expect(await screen.findByRole('link', { name: '법정 서식과 첨부자료' })).toHaveAttribute('href', expect.stringContaining('law.go.kr'))
   })
 })
 

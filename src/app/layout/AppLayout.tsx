@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Outlet, useLocation, useMatches, useNavigate } from 'react-router'
+import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router'
 import { LoginModal, LoginProvider, rememberReturnTo, takeLoginStarted, takeReturnTo, useSession, useUnreadCount } from '../../features/auth'
 import { BottomTab } from './BottomTab'
 import { SideMenu } from './SideMenu'
@@ -65,6 +65,12 @@ export function AppLayout() {
             {waitingForMember ? <p role="status">계정을 확인하고 있어요</p> : <Outlet />}
           </main>
         </div>
+        <footer className={styles.policyLinks} aria-label="서비스 정책">
+          <Link to="/guide/terms">이용약관</Link>
+          <Link to="/guide/privacy"><strong>개인정보 처리방침</strong></Link>
+          <Link to="/guide/rights">권리침해 신고</Link>
+          <Link to="/guide/notice">약관 개정 안내</Link>
+        </footer>
         <BottomTab user={user} unreadCount={unreadCount} onLogin={() => requestLogin()} />
         <LoginModal open={prompt !== null} reason={prompt?.reason} onClose={() => setPrompt(null)} />
       </div>

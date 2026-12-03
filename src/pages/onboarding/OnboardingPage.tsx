@@ -23,7 +23,7 @@ export default function OnboardingPage() {
   const [nickname, setNickname] = useState('')
   const [nicknameError, setNicknameError] = useState<string>()
   const [agreeTerms, setAgreeTerms] = useState(false)
-  const [agreePrivacy, setAgreePrivacy] = useState(false)
+  const [privacyRead, setPrivacyRead] = useState(false)
   const [agreeLicense, setAgreeLicense] = useState(false)
   const [consentTried, setConsentTried] = useState(false)
   const [topicIds, setTopicIds] = useState<number[]>([])
@@ -53,7 +53,7 @@ export default function OnboardingPage() {
       document.getElementById('onboarding-nickname')?.focus()
       return
     }
-    if (agreeTerms && agreePrivacy && agreeLicense) setStep('topics')
+    if (agreeTerms && privacyRead && agreeLicense) setStep('topics')
   }
 
   async function browseWithoutSignup() {
@@ -87,7 +87,7 @@ export default function OnboardingPage() {
   const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
   if (step === 'consent') {
-    const missing = consentTried && (!agreeTerms || !agreePrivacy || !agreeLicense)
+    const missing = consentTried && (!agreeTerms || !privacyRead || !agreeLicense)
     return (
       <section className={styles.page}>
         <title>가입 | 써머키</title>
@@ -95,7 +95,7 @@ export default function OnboardingPage() {
           <span className="text-headline">가입</span>
         </header>
         <h1 className="text-title-2">처음 오셨네요</h1>
-        <p className={styles.description}>닉네임을 정하고 아래 세 가지에 동의하면 바로 시작할 수 있어요</p>
+        <p className={styles.description}>닉네임을 정하고 이용 조건과 개인정보 처리방침을 확인해 주세요</p>
         <Input
           id="onboarding-nickname"
           label="닉네임"
@@ -107,13 +107,13 @@ export default function OnboardingPage() {
           maxLength={20}
         />
         <div className={styles.consents}>
-          <ConsentRow checked={agreeTerms} onChange={setAgreeTerms} label="이용 약관에 동의해요" description="글과 댓글을 올릴 때 지킬 규칙이 들어 있어요" to="/guide/terms" invalid={consentTried && !agreeTerms} />
-          <ConsentRow checked={agreePrivacy} onChange={setAgreePrivacy} label="개인정보 처리방침에 동의해요" description="로그인에 쓰는 정보와 기록의 보관, 삭제를 안내해요" to="/guide/privacy" invalid={consentTried && !agreePrivacy} />
-          <ConsentRow checked={agreeLicense} onChange={setAgreeLicense} label="위키 공개 라이선스에 동의해요" description="위키 기여의 공개와 탈퇴 후 익명 처리에 관해 안내해요" to="/guide/license" invalid={consentTried && !agreeLicense} />
+          <ConsentRow checked={agreeTerms} onChange={setAgreeTerms} label="이용 약관에 동의해요" description="게시물의 공개 범위, 이용 제한과 이의제기, 탈퇴 뒤 남는 내용을 확인해 주세요" to="/guide/terms" invalid={consentTried && !agreeTerms} />
+          <ConsentRow checked={privacyRead} onChange={setPrivacyRead} label="개인정보 처리방침을 확인했어요" description="소셜 식별값과 닉네임은 회원 관리에 사용해요. 소개와 사진은 선택 사항이에요" to="/guide/privacy" invalid={consentTried && !privacyRead} />
+          <ConsentRow checked={agreeLicense} onChange={setAgreeLicense} label="위키 기여 조건에 동의해요" description="문서와 이전 판이 공개되고 다른 회원이 편집할 수 있어요" to="/guide/license" invalid={consentTried && !agreeLicense} />
           {missing && (
             <p className={styles.error} role="alert">
               <TriangleAlert aria-hidden />
-              {!agreeTerms ? '이용 약관에 동의해야 가입할 수 있어요' : !agreePrivacy ? '개인정보 처리방침에 동의해야 가입할 수 있어요' : '위키 공개 라이선스에 동의해야 가입할 수 있어요'}
+              {!agreeTerms ? '이용 약관에 동의해야 가입할 수 있어요' : !privacyRead ? '개인정보 처리방침을 확인해 주세요' : '위키 기여 조건을 확인하고 동의해 주세요'}
             </p>
           )}
         </div>
@@ -235,7 +235,7 @@ function ConsentRow({ checked, onChange, label, description, to, invalid }: Cons
       <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)} label={label} invalid={invalid} />
       <div className={styles.consentDetail}>
         <p>{description}</p>
-        <Link to={to} target="_blank" rel="noopener" aria-label={`${label.replace('에 동의해요', '')} 새 탭에서 보기`}>보기</Link>
+        <Link to={to} target="_blank" rel="noopener" aria-label={`${label.replace(/(?:에 동의해요|을 확인했어요)$/, '')} 새 탭에서 보기`}>보기</Link>
       </div>
     </div>
   )

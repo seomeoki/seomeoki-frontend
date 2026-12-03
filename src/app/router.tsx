@@ -40,6 +40,7 @@ export const routes: RouteObject[] = [
           { path: 'settings', handle: 'member', ...page(() => import('../pages/settings/SettingsPage')) },
           { path: 'admin', handle: 'member', ...page(() => import('../pages/admin/AdminPage')) },
           { path: 'withdrawn', ...page(() => import('../pages/withdrawn/WithdrawnPage')) },
+          { path: 'guide/previous/:doc', ...page(() => import('../pages/guide/GuidePage')) },
           { path: 'guide/:doc', ...page(() => import('../pages/guide/GuidePage')) },
           ...(import.meta.env.DEV ? [{ path: 'dev/ui', ...page(() => import('../pages/ui-preview/UiPreviewPage')) }] : []),
           { path: '*', element: <NotFoundPage /> },
