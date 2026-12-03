@@ -28,9 +28,12 @@ def check_screen(page, scenario):
     if scenario in ("stage", "freshness"):
         from recipe import freshness, stage
         {"stage": stage, "freshness": freshness}[scenario](page, ORIGIN)
-    elif scenario in ("home", "upload"):
-        from profiles import community_home, upload
-        {"home": community_home, "upload": upload}[scenario](page, ORIGIN)
+    elif scenario == "upload":
+        from upload import upload
+        upload(page, ORIGIN)
+    elif scenario == "home":
+        from profiles import community_home
+        community_home(page, ORIGIN)
 
 
 if __name__ == "__main__":
