@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
+import remarkGfm from 'remark-gfm'
 import { ConfirmModal } from '../ui'
 import styles from './Markdown.module.css'
 
@@ -26,7 +27,7 @@ const numberHeadings = () => (tree: Node) => {
 
 const external = (href?: string) => Boolean(href && /^https?:\/\//.test(href))
 
-// 본문 Markdown. 위험한 태그와 속성은 rehype-sanitize가 지운다
+// 본문 Markdown. 맨 주소도 링크로 바꾸고 위험한 태그와 속성은 rehype-sanitize가 지운다
 export function Markdown({ children, confirmLinks, anchorHeadings }: Props) {
   const [pending, setPending] = useState<string>()
 
@@ -53,7 +54,7 @@ export function Markdown({ children, confirmLinks, anchorHeadings }: Props) {
 
   return (
     <div className={styles.markdown}>
-      <ReactMarkdown rehypePlugins={anchorHeadings ? [rehypeSanitize, numberHeadings] : [rehypeSanitize]} components={components}>{children}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={anchorHeadings ? [rehypeSanitize, numberHeadings] : [rehypeSanitize]} components={components}>{children}</ReactMarkdown>
       <ConfirmModal
         open={pending !== undefined}
         kind="link"
