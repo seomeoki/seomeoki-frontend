@@ -58,3 +58,18 @@
     max-width: calc(var(--size-content-max) + 280px + var(--space-32) + var(--space-64));
   }
 }
+
+@media (min-width: 1024px) {
+  .body:has([data-admin-page]) {
+    display: block;
+  }
+
+  .body:has([data-admin-page]) > nav {
+    display: none;
+  }
+
+  .main:has([data-admin-page]) {
+    max-width: none;
+    padding: 0;
+  }
+}
