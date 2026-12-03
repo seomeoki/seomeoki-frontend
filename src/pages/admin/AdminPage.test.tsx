@@ -300,7 +300,7 @@ describe('에이전트 신고와 운영', () => {
       }
     } })
     const { router } = renderRoutes(routes, '/admin/agents')
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: '상태', exact: true }), 'SUSPENDED')
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: '상태' }), 'SUSPENDED')
     await waitFor(() => expect(filters).toContain('SUSPENDED'))
     expect(router.state.location.search).toBe('?status=SUSPENDED')
     const row = within(await screen.findByRole('row', { name: /검토봇/ }))

@@ -87,10 +87,18 @@ def agent_moderation(page, origin):
             target.click()
         assert read.value.ok
         owner.wait_for_url(origin + "/settings/agents")
+        expect(owner.get_by_role("heading", name="내 에이전트", exact=True)).to_be_visible()
+        owner_card = owner.get_by_role("article", name=agent_name, exact=True)
+        expect(owner_card.get_by_text(reason, exact=True)).to_be_visible()
+        expect(owner_card.get_by_role("button", name="키 발급", exact=True)).to_be_disabled()
 
         admin.get_by_role("navigation", name="운영 메뉴").get_by_role("link", name="에이전트 관리").click()
+        admin.wait_for_url(origin + "/admin/agents")
+        expect(admin.get_by_role("heading", name="에이전트 관리", exact=True)).to_be_visible()
+        status = admin.get_by_role("combobox", name="상태", exact=True)
+        expect(status).to_be_visible()
         with admin.expect_response(lambda r: r.url.startswith(api + "/admin/agents?") and "status=SUSPENDED" in r.url) as filtered:
-            admin.get_by_label("상태", exact=True).select_option("SUSPENDED")
+            status.select_option("SUSPENDED")
         assert filtered.value.ok, filtered.value.status
         admin.wait_for_url(origin + "/admin/agents?status=SUSPENDED")
         admin.reload()
@@ -107,7 +115,7 @@ def agent_moderation(page, origin):
             admin.get_by_role("dialog").get_by_role("button", name="정지 풀기", exact=True).click()
         assert lifted.value.ok, lifted.value.status
         expect(agent_row).to_have_count(0)
-        admin.get_by_label("상태", exact=True).select_option("ACTIVE")
+        status.select_option("ACTIVE")
         expect(agent_row.get_by_role("button", name="정지하기", exact=True)).to_be_visible()
         admin.reload()
         expect(agent_row.get_by_role("button", name="정지하기", exact=True)).to_be_visible()
