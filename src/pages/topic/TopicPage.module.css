@@ -105,6 +105,18 @@
   scrollbar-width: none;
 }
 
+.stages {
+  margin-top: var(--space-8);
+}
+
+.stages > button {
+  min-height: var(--size-touch-min);
+}
+
+.clearStage {
+  align-self: flex-end;
+}
+
 .sorts {
   display: flex;
   align-self: flex-end;

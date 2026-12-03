@@ -5,7 +5,7 @@ import { Link, useBeforeUnload, useBlocker, useNavigate } from 'react-router'
 import { ApiError, type FieldError } from '../../shared/api'
 import { Markdown } from '../../shared/markdown/Markdown'
 import { Button, Chip, ConfirmModal, Input, SecretConfirm, Tag, Textarea, buttonClass, iconButtonClass, useToast } from '../../shared/ui'
-import { useMe } from '../auth'
+import type { Me } from '../auth'
 import { useProfile } from '../user'
 import {
   WIKI_BODY_MAX, WIKI_KINDS, WIKI_SUMMARY_MAX, WIKI_TITLE_MAX, WIKI_TITLE_RULE, createWiki, editWiki, editorName, fetchRevision, toSlug, wikiKey, wikiKindLabel, wikiPath,
@@ -17,6 +17,7 @@ import { clearWikiDraft, draftKey, readWikiDraft, saveWikiDraft, type WikiDraft,
 import styles from './WikiForm.module.css'
 
 type Props = {
+  me: Me
   // 편집이면 고칠 문서
   doc?: WikiDocument
   initial: WikiFields
@@ -38,11 +39,10 @@ function findSecrets(fields: WikiFields): FieldError[] {
 }
 
 // 위키 새 문서와 편집이 함께 쓰는 양식
-export function WikiForm({ doc, initial }: Props) {
+export function WikiForm({ me, doc, initial }: Props) {
   const editing = doc !== undefined
-  const key = draftKey(doc?.slug)
-  const { data: me } = useMe()
-  const profile = useProfile(me?.nickname ?? '')
+  const key = draftKey(me.id, doc?.slug)
+  const profile = useProfile(me.nickname ?? '')
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()

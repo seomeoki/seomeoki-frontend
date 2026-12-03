@@ -1,28 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, TriangleAlert } from 'lucide-react'
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
 import { ApiError, type FieldError as ServerFieldError } from '../../../shared/api'
-import { Markdown } from '../../../shared/markdown/Markdown'
+import { PostBody } from '../PostBody'
 import { copyText } from '../../../shared/lib/clipboard'
 import { Button, ConfirmModal, Input, SecretConfirm, Select, Tag, Textarea, iconButtonClass, useToast } from '../../../shared/ui'
-import { useMe } from '../../auth'
+import type { Me } from '../../auth'
 import { RecipeView } from '../../recipe/RecipeView'
 import { useTools, useTopics } from '../../topic/api'
 import { useSavedPosts, useUserTried } from '../../user'
 import { devStageLabel, postKey, type DevStage, type Recipe } from '../detail'
 import { difficultyLabel, postTypeLabel, type Difficulty, type PostType } from '../types'
 import {
-  FIELD_ORDER, LIMITS, clearDraft, createPost, fieldLabel, findSecrets, isBlank, saveDraft, serverField, updatePost, validate,
-  type FormErrors, type PostForm as Form, type RecipeFields,
+  FIELD_ORDER, LIMITS, clearDraft, createPost, fieldLabel, findSecrets, isBlank, modelErrors, postBody, saveDraft, serverField, updatePost, validate,
+  type FormErrors, type OptionalPostField, type PostForm as Form, type RecipeFields,
 } from './form'
 import { ImagesField, PromptField, StepsField, TagInput, ToolsField } from './fields'
+import { SourceRecipeField } from './SourceRecipeField'
 import styles from './PostForm.module.css'
 
 const writeTitle: Record<PostType, string> = { STORY: '이야기 쓰기', TIP: '팁 쓰기', RECIPE: '레시피 쓰기', QUESTION: '질문하기', RESULT: '결과물 올리기' }
 const objectLabel: Record<PostType, string> = { STORY: '이야기를', TIP: '팁을', RECIPE: '레시피를', QUESTION: '질문을', RESULT: '결과물을' }
 
 type Props = {
+  me: Me
   initial: Form
   // 수정이면 글 번호
   postId?: number
@@ -33,51 +35,98 @@ type Props = {
 const time = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' })
 
 // 글쓰기와 글 수정이 함께 쓰는 양식
-export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: Props) {
+export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack }: Props) {
   const editing = postId !== undefined
-  const { data: me } = useMe()
   const { data: topics = [] } = useTopics()
   const { data: tools = [] } = useTools()
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
   const [form, setForm] = useState(initial)
+  const [touched, setTouched] = useState(false)
   const [tab, setTab] = useState<'write' | 'preview'>('write')
   const [errors, setErrors] = useState<FormErrors>({})
   const [banner, setBanner] = useState<{ kind: 'fail' | 'notice'; title: string; text: string }>()
   const [secret, setSecret] = useState<ServerFieldError[] | null>(null)
   const [sending, setSending] = useState(false)
   const [savedAt, setSavedAt] = useState(initialSavedAt)
+  const [backRequested, setBackRequested] = useState(false)
+  const [discardRequested, setDiscardRequested] = useState(false)
+  const [storageFailed, setStorageFailed] = useState(false)
+  const hadDraft = useRef(Boolean(initialSavedAt))
+  const lastInput = useRef<HTMLElement | null>(null)
   const leaving = useRef(false)
+  const resend = useRef(new Set<OptionalPostField>())
   const t = form.type
   const r = form.recipe
   const devTopic = topics.find((x) => x.id === form.topicId)?.slug === 'development'
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial)
+  const dirty = editing ? JSON.stringify(form) !== JSON.stringify(initial) : touched
 
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
+  const persist = useCallback(() => {
+    if (editing || leaving.current) return true
+    if (isBlank(form)) {
+      if (!hadDraft.current) return true
+      const cleared = clearDraft(me.id, form.type)
+      setStorageFailed(!cleared)
+      if (cleared) {
+        hadDraft.current = false
+        setSavedAt(undefined)
+      }
+      return cleared
+    }
+    const at = saveDraft(me.id, form)
+    setStorageFailed(at === null)
+    if (at) {
+      hadDraft.current = true
+      setSavedAt(at)
+    }
+    return at !== null
+  }, [form, editing, me.id])
+
+  useEffect(() => {
+    if (editing || !touched) return
+    const timer = setTimeout(persist, 1000)
+    return () => clearTimeout(timer)
+  }, [editing, touched, persist])
+
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current &&
+    (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search))
   useBeforeUnload((event) => {
-    if (dirty && !leaving.current) event.preventDefault()
+    if (dirty && !leaving.current && (editing || !persist())) event.preventDefault()
   })
 
-  // 쓰는 중에는 1초 쉬면 이 기기에 임시 저장한다
-  useEffect(() => {
-    if (editing || isBlank(form)) return
-    const timer = setTimeout(() => {
-      const at = saveDraft(form)
-      if (at) setSavedAt(at)
-    }, 1000)
-    return () => clearTimeout(timer)
-  }, [form, editing])
+  function leave() {
+    if (!editing && !discardRequested && !persist()) {
+      setDiscardRequested(true)
+      return
+    }
+    leaving.current = true
+    if (blocker.state === 'blocked') blocker.proceed()
+    else onBack()
+  }
+
+  function stay() {
+    setBackRequested(false)
+    setDiscardRequested(false)
+    blocker.reset?.()
+    requestAnimationFrame(() => lastInput.current?.focus({ preventScroll: true }))
+  }
 
   const set = (patch: Partial<Form>) => {
+    setTouched(true)
     setForm((f) => ({ ...f, ...patch }))
     setErrors((e) => {
       const next = { ...e }
       for (const key of Object.keys(patch)) delete next[key === 'topicId' ? 'topic' : key === 'imageUrls' ? 'images' : key]
+      if (patch.tools && Object.keys(e).some((key) => key.startsWith('model-'))) {
+        for (const key of Object.keys(e)) if (key.startsWith('model-')) delete next[key]
+        Object.assign(next, modelErrors(patch.tools))
+      }
       return next
     })
   }
   const setRecipe = (patch: Partial<RecipeFields>) => {
+    setTouched(true)
     setForm((f) => ({ ...f, recipe: { ...f.recipe, ...patch } }))
     setErrors((e) => {
       const next = { ...e }
@@ -111,9 +160,9 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
     setSecret(null)
     setSending(true)
     try {
-      const saved = editing ? await updatePost(postId, form, devTopic, confirm) : await createPost(form, devTopic, confirm)
+      const saved = editing ? await updatePost(postId, form, initial, devTopic, resend.current, confirm) : await createPost(form, devTopic, confirm)
       leaving.current = true
-      if (!editing) clearDraft(t)
+      if (!editing) clearDraft(me.id, t)
       queryClient.setQueryData(postKey(saved.id), saved)
       queryClient.invalidateQueries({ queryKey: ['posts'] })
       queryClient.invalidateQueries({ queryKey: ['profile'] })
@@ -157,6 +206,7 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
     const codeField: Record<string, string> = {
       TOPIC_REQUIRED: 'topic', TOPIC_NOT_FOUND: 'topic', TOOL_REQUIRED: 'tools', TOOL_NOT_FOUND: 'tools', RESULT_EXAMPLE_REQUIRED: 'resultText',
       USED_RECIPE_NOT_FOUND: 'usedRecipe', INVALID_IMAGE_URL: 'images', RECIPE_REQUIRED: 'summary',
+      INVALID_SOURCE_RECIPE: 'sourceRecipe', MODEL_NAME_REQUIRED: `model-${Math.max(0, form.tools.findIndex((tool) => tool.toolId !== null))}`,
     }
     const found: FormErrors = {}
     if (codeField[error.code]) found[codeField[error.code]] = error.message
@@ -173,10 +223,12 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
   const topicOptions = topics.map((x) => ({ value: String(x.id), label: x.name }))
 
   return (
-    <section className={styles.page}>
+    <section className={styles.page} onFocusCapture={(event) => {
+      if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select')) lastInput.current = event.target
+    }}>
       <title>{`${editing ? '글 고치기' : writeTitle[t]} | 써머키`}</title>
       <header className={styles.header}>
-        <button type="button" className={iconButtonClass} aria-label="뒤로 가기" onClick={onBack}><ArrowLeft aria-hidden /></button>
+        <button type="button" className={iconButtonClass} aria-label="뒤로 가기" onClick={() => dirty ? setBackRequested(true) : onBack()}><ArrowLeft aria-hidden /></button>
         <h1 className="text-headline">{editing ? `${postTypeLabel[t]} 고치기` : writeTitle[t]}</h1>
         <Button variant="ghost" className={styles.publish} loading={sending} onClick={() => submit()}>{editing ? '저장' : '게시'}</Button>
       </header>
@@ -189,7 +241,8 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
         ))}
       </div>
 
-      {!editing && savedAt && <p className={styles.saved} role="status"><Check aria-hidden />{time.format(new Date(savedAt))}에 임시 저장함</p>}
+      {!editing && storageFailed && <p className={styles.failBanner} role="alert">임시 저장하지 못했어요. 현재 화면의 입력은 그대로 있어요.</p>}
+      {!editing && savedAt && !storageFailed && <p className={styles.saved} role="status"><Check aria-hidden />{time.format(new Date(savedAt))}에 임시 저장함</p>}
 
       {banner && (
         <div className={banner.kind === 'fail' ? styles.failBanner : styles.noticeBanner} role="alert">
@@ -219,7 +272,10 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
           />
 
           {t === 'RECIPE' && (
-            <Textarea id="summary" label="한 줄 소개" rows={2} maxLength={LIMITS.summary} showCounter value={r.summary} onChange={(e) => setRecipe({ summary: e.target.value })} error={errors.summary} helper="목록과 공유 미리보기에 보여요" />
+            <>
+              <Textarea id="summary" label="한 줄 소개" rows={2} maxLength={LIMITS.summary} showCounter value={r.summary} onChange={(e) => setRecipe({ summary: e.target.value })} error={errors.summary} helper="목록과 공유 미리보기에 보여요" />
+              <SourceRecipeField value={r.sourceRecipe ?? null} postId={postId} error={errors.sourceRecipe} onChange={(sourceRecipe) => setRecipe({ sourceRecipe })} />
+            </>
           )}
 
           {t === 'RESULT' && (
@@ -235,11 +291,15 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
               value={form.body}
               onChange={(e) => set({ body: e.target.value })}
               error={errors.body}
-              helper={t === 'QUESTION' ? '오류 문구와 이미 해 본 방법을 적으면 같은 답을 덜 받아요. Markdown을 쓸 수 있어요' : t === 'RESULT' ? '어떻게 만들었는지 적으면 따라 하기 쉬워요. Markdown을 쓸 수 있어요' : 'Markdown을 쓸 수 있어요. 미리보기에서 확인해 보세요'}
+              helper={t === 'QUESTION' ? '오류 문구가 있으면 그대로 붙여 넣어 주세요' : t === 'RESULT' ? '어떻게 만들었는지 적으면 따라 하기 쉬워요. Markdown을 쓸 수 있어요' : 'Markdown을 쓸 수 있어요. 미리보기에서 확인해 보세요'}
             />
           )}
 
-          {t === 'RESULT' && <UsedRecipeSelect value={form.usedRecipeId} onChange={(usedRecipeId) => set({ usedRecipeId })} error={errors.usedRecipe} nickname={me?.nickname ?? ''} />}
+          {t === 'RESULT' && <UsedRecipeSelect value={form.usedRecipeId} onChange={(usedRecipeId) => set({ usedRecipeId })} error={errors.usedRecipe} nickname={me.nickname ?? ''} />}
+
+          {t === 'QUESTION' && (
+            <Textarea id="attempts" label="해 본 것" helper="이미 해 본 방법을 적으면 같은 답을 덜 받아요" rows={4} maxLength={LIMITS.body} value={form.attempts ?? ''} onChange={(e) => set({ attempts: e.target.value })} error={errors.attempts} />
+          )}
 
           <Select
             id="topic"
@@ -250,7 +310,7 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
             error={errors.topic}
           />
 
-          <ToolsField rows={form.tools} tools={tools} required={required} onChange={(rows) => set({ tools: rows })} error={errors.tools} />
+          <ToolsField rows={form.tools} tools={tools} required={required} requireModel={t === 'RECIPE'} onChange={(rows) => set({ tools: rows })} errors={errors} />
 
           {t === 'RECIPE' && (
             <>
@@ -295,14 +355,14 @@ export function PostForm({ initial, postId, savedAt: initialSavedAt, onBack }: P
 
       <SecretConfirm findings={secret} fieldLabel={(f) => fieldLabel[f] ?? ''} onConfirm={() => submit(true)} onCancel={() => setSecret(null)} />
       <ConfirmModal
-        open={blocker.state === 'blocked'}
+        open={backRequested || blocker.state === 'blocked'}
         kind="destructive"
         title={editing ? '고친 내용을 버릴까요?' : '쓰던 글을 두고 나갈까요?'}
-        body={editing ? '저장하지 않고 나가면 고친 내용이 사라져요' : '쓰던 내용은 이 기기에 임시 저장돼 있어요. 다시 글쓰기에 들어오면 이어서 쓸 수 있어요'}
+        body={editing ? '저장하지 않고 나가면 고친 내용이 사라져요' : discardRequested ? '임시 저장하지 못했어요. 지금 나가면 마지막 입력을 복원할 수 없어요.' : '나갈 때까지 쓴 내용은 이 기기에 임시 저장해요. 다시 글쓰기에서 이어서 쓸 수 있어요.'}
         cancelLabel={editing ? '계속 고치기' : '계속 쓰기'}
-        confirmLabel="나가기"
-        onConfirm={() => blocker.proceed?.()}
-        onCancel={() => blocker.reset?.()}
+        confirmLabel={discardRequested ? '저장하지 않고 나가기' : '나가기'}
+        onConfirm={leave}
+        onCancel={stay}
       />
     </section>
   )
@@ -340,10 +400,11 @@ function Preview({ form, devTopic }: { form: Form; devTopic: boolean }) {
         summary: r.summary, difficulty: (r.difficulty || 'BEGINNER') as Difficulty, devStage: devTopic && r.devStage ? r.devStage : null,
         prerequisites: r.prerequisites || null, prompt: r.prompt, steps: r.steps.filter((s) => s.trim()), resultText: r.resultText || null,
         resultLink: r.resultLink || null, troubleshooting: r.troubleshooting || null, verifiedAt: null, staleStatus: 'NORMAL', hasRiskyCommand: false,
-        tried: { successCount: 0, failCount: 0, lastSuccessAt: null },
+        tried: { successCount: 0, failCount: 0, lastSuccessAt: null }, sourceRecipe: r.sourceRecipe ?? null,
       }
     : null
-  const isEmpty = !form.title.trim() && !form.body.trim() && !r.prompt.trim()
+  const body = postBody(form)
+  const isEmpty = !form.title.trim() && !body.trim() && !r.prompt.trim() && !r.sourceRecipe
 
   if (isEmpty) return <p className={styles.help}>아직 미리 볼 내용이 없어요. 작성 탭에서 내용을 적어 주세요</p>
 
@@ -366,7 +427,7 @@ function Preview({ form, devTopic }: { form: Form; devTopic: boolean }) {
         <RecipeView postId={0} recipe={recipe} imageUrls={form.imageUrls} loggedIn preview />
       ) : (
         <>
-          {form.body && <Markdown>{form.body}</Markdown>}
+          <PostBody body={form.body} attempts={form.type === 'QUESTION' ? form.attempts : undefined} />
           {form.imageUrls.map((url, i) => <img key={url} className={styles.previewImage} src={url} alt={`첨부 이미지 ${i + 1}`} />)}
         </>
       )}

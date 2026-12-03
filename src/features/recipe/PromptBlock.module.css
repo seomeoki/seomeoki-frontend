@@ -65,8 +65,8 @@
   margin: 0;
   padding: var(--space-16);
   overflow-x: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* 긴 줄은 바꾸지 않고 블록 안에서 가로로 넘긴다 */
+  white-space: pre;
   font: 400 15px/24px var(--font-mono);
   color: var(--color-text-primary);
 }
