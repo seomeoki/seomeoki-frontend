@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
@@ -16,13 +16,21 @@ const routes = [{
   ],
 }]
 
-function setup({ viewer = me as object | null, patch = (body: Record<string, unknown>) => Response.json({ ...profile, ...body }) } = {}) {
+function setup({
+  viewer = me as object | null,
+  patch = (body: Record<string, unknown>) => Response.json({ ...profile, ...body }),
+  upload = (): Response | Promise<Response> => new Response(),
+} = {}) {
   const bodies: unknown[] = []
   mockApi((url, init) => {
     const path = decodeURIComponent(url.pathname.replace('/api/v1', ''))
     if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
     if (path === '/notifications/unread-count') return Response.json({ count: 0 })
     if (path === '/tools') return Response.json([{ id: 1, slug: 'chatgpt', name: 'ChatGPT' }, { id: 2, slug: 'claude', name: 'Claude' }])
+    if (path === '/files/presign') return Response.json({
+      uploadUrl: '/profile-upload', method: 'PUT', headers: {}, fileUrl: '/images/photo.png',
+    })
+    if (path === '/profile-upload') return upload()
     if (path === '/auth/logout') {
       viewer = null
       return new Response(null, { status: 204 })
@@ -91,6 +99,47 @@ describe('프로필 편집과 설정', () => {
     await userEvent.click(screen.getByRole('link', { name: '내 프로필로 돌아가기' }))
     await userEvent.click(await screen.findByRole('button', { name: '버리고 나가기' }))
     await waitFor(() => expect(router.state.location.pathname).not.toBe('/settings'))
+  })
+
+  it.each(['파일 선택', '붙여넣기'])('첫 사진을 %s 방식으로 올리는 동안 이동을 보류하고 같은 사진을 저장한다', async (method) => {
+    let finish!: (response: Response) => void
+    const upload = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve }))
+    const bodies = setup({ upload })
+    const { router } = renderRoutes(routes, '/settings')
+    const user = userEvent.setup()
+    const photo = await screen.findByRole('group', { name: '프로필 사진' })
+    const image = new File(['사진'], 'photo.png', { type: 'image/png' })
+    const beforeUnload = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    expect(beforeUnload()).toBe(true)
+
+    if (method === '파일 선택') await user.upload(screen.getByLabelText('프로필 사진 파일'), image)
+    else fireEvent.paste(photo, { clipboardData: { files: [image], items: [] } })
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1))
+    expect(beforeUnload()).toBe(false)
+    await user.click(screen.getByRole('link', { name: '내 프로필로 돌아가기' }))
+    expect(await screen.findByText(/올리는 중인 프로필 사진은 복구할 수 없어요/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '계속 수정' }))
+    expect(router.state.location.pathname).toBe('/settings')
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled()
+
+    finish(new Response())
+    await waitFor(() => expect(photo.querySelector('img')).toHaveAttribute('src', '/images/photo.png'))
+    expect(beforeUnload()).toBe(false)
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await screen.findByRole('heading', { name: '프로필 화면' })
+    expect(bodies).toEqual([expect.objectContaining({ profileImageUrl: '/images/photo.png' })])
+    expect(beforeUnload()).toBe(true)
+  })
+
+  it('사진 업로드 실패 뒤 다른 수정이 없으면 확인 없이 돌아간다', async () => {
+    setup({ upload: () => new Response(null, { status: 503 }) })
+    renderRoutes(routes, '/settings')
+    const user = userEvent.setup()
+    const file = await screen.findByLabelText('프로필 사진 파일')
+    await user.upload(file, new File(['사진'], 'photo.png', { type: 'image/png' }))
+    expect(await screen.findByText('사진을 올리지 못했어요')).toBeVisible()
+    await user.click(screen.getByRole('link', { name: '내 프로필로 돌아가기' }))
+    expect(await screen.findByRole('heading', { name: '프로필 화면' })).toBeVisible()
   })
 
   it('로그아웃을 확인하면 홈으로 간다', async () => {

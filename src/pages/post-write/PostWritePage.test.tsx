@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
@@ -27,15 +27,19 @@ const routes = [{
   ],
 }]
 
-type Setup = { viewer?: object | null; create?: (body: Record<string, unknown>) => Response; update?: (body: Record<string, unknown>) => Response; initialPost?: object }
+type Setup = { viewer?: object | null; create?: (body: Record<string, unknown>) => Response; update?: (body: Record<string, unknown>) => Response; initialPost?: object; upload?: Promise<Response> }
 
-function setup({ viewer = me, create, update, initialPost }: Setup = {}) {
+function setup({ viewer = me, create, update, initialPost, upload }: Setup = {}) {
   const sent: Record<string, unknown>[] = []
   mockApi((url, init) => {
     const path = url.pathname.replace('/api/v1', '')
     const method = init.method ?? 'GET'
     if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
     if (path === '/notifications/unread-count') return Response.json({ count: 0 })
+    if (path === '/files/presign' && upload) return Response.json({
+      uploadUrl: '/test-upload', method: 'PUT', headers: {}, fileUrl: '/images/first.png',
+    })
+    if (path === '/test-upload') return upload
     if (path === '/topics') return Response.json(topics)
     if (path === '/tools') return Response.json(tools)
     if (path === '/posts' && method === 'GET') return Response.json({ items: [], nextCursor: null })
@@ -95,6 +99,30 @@ describe('글쓰기', () => {
     await user.clear(body)
     window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
     expect(readDraft(me.id, 'TIP')).toBeNull()
+  })
+
+  it('첫 이미지를 붙여넣고 나가려 하면 복구 제한을 안내하고 계속 쓰면 게시에 포함한다', async () => {
+    let finish!: (response: Response) => void
+    const upload = new Promise<Response>((resolve) => { finish = resolve })
+    const sent = setup({ upload })
+    const user = userEvent.setup()
+    renderRoutes(routes, '/write?type=STORY')
+    const body = await screen.findByRole('textbox', { name: '내용' })
+    const image = new File(['사진'], 'first.png', { type: 'image/png' })
+    fireEvent.paste(body, { clipboardData: { files: [image], items: [] } })
+    await user.click(screen.getByRole('button', { name: '뒤로 가기' }))
+    expect(screen.getByText(/지금 나가면 올리는 중인 이미지는 복원할 수 없어요/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '계속 쓰기' }))
+    await user.type(body, '사진 설명')
+    expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(false)
+    expect(readDraft(me.id, 'STORY')?.form).toMatchObject({ body: '사진 설명', imageUrls: [] })
+    await act(async () => { finish(new Response()) })
+    await screen.findByText('이미지 1')
+    expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(true)
+    expect(readDraft(me.id, 'STORY')?.form.imageUrls).toEqual(['/images/first.png'])
+    await user.click(screen.getByRole('button', { name: '게시' }))
+    await screen.findByText('글 상세 화면')
+    expect(sent[0].imageUrls).toEqual(['/images/first.png'])
   })
 
   it('기기 저장 실패 시 입력을 보존하고 명시적으로 선택해야 저장 없이 나간다', async () => {
@@ -259,6 +287,26 @@ describe('글 수정', () => {
     await user.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(sent[0].body).toBe(question + '\n\n## 해 본 것\n\n날짜 형식 변경'))
     expect(sent[0].questionAttemptsOffset).toBe(question.length)
+  })
+
+  it('첫 파일을 올리는 동안 외부 경로 이동을 막고 계속 고친 뒤 저장할 수 있다', async () => {
+    let finish!: (response: Response) => void
+    const upload = new Promise<Response>((resolve) => { finish = resolve })
+    const sent = setup({ upload })
+    const user = userEvent.setup()
+    const { router } = renderRoutes(routes, '/posts/30/edit')
+    const picker = await screen.findByLabelText('이미지 (선택) 파일')
+    expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(true)
+    await user.upload(picker, new File(['사진'], 'first.png', { type: 'image/png' }))
+    expect(fireEvent(window, new Event('beforeunload', { cancelable: true }))).toBe(false)
+    await act(async () => { await router.navigate('/posts/30') })
+    expect(screen.getByText(/지금 나가면 올리는 중인 이미지는 복원할 수 없어요/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '계속 고치기' }))
+    await act(async () => { finish(new Response()) })
+    await screen.findByText('이미지 1')
+    await user.click(screen.getByRole('button', { name: '저장' }))
+    await screen.findByText('글 상세 화면')
+    expect(sent[0].imageUrls).toEqual(['/images/first.png'])
   })
 
   it('기존 값을 채우고 유형은 바꿀 수 없으며 저장하면 PATCH로 보낸다', async () => {
