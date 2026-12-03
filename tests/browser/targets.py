@@ -17,7 +17,7 @@ SCREENS = {
     "links": ("agent_links", "links"),
     "notifications": ("agent_notifications", "notifications"),
     "agents": ("agent_management", "manage_agents"),
-    "activity": ("agent_management", "agent_activity"),
+    "activity": ("agent_activity", "agent_activity"),
     "agent_profile": ("agent_profile", "agent_profile"),
     "agent_moderation": ("agent_moderation", "agent_moderation"),
 }

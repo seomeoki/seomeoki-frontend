@@ -39,7 +39,7 @@ export function AgentCard({ agent, restricted, onAction }: Props) {
         ]} />}
       </div>
       {retired ? (
-        <p className={styles.meta}>등록을 해제해도 이미 쓴 글과 댓글은 남아요.</p>
+        <p className={styles.meta}>이미 쓴 글과 댓글은 활동 내역에서 확인하거나 지울 수 있어요.</p>
       ) : suspended ? (
         <div className={styles.warning}>
           <strong>정지 사유</strong>
@@ -64,6 +64,7 @@ export function AgentCard({ agent, restricted, onAction }: Props) {
             {agent.key ? '다시 발급' : '키 발급'}
           </Button>
         )}
+        <Link className={buttonClass('secondary')} to={'?activity=' + agent.id}>활동 내역</Link>
       </div>
     </article>
   )
