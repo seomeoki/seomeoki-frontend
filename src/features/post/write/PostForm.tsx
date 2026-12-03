@@ -14,7 +14,7 @@ import { devStageLabel, postKey, type DevStage, type Recipe } from '../detail'
 import { difficultyLabel, postTypeLabel, type Difficulty, type PostType } from '../types'
 import {
   FIELD_ORDER, LIMITS, clearDraft, createPost, fieldLabel, findSecrets, isBlank, saveDraft, serverField, updatePost, validate,
-  type FormErrors, type PostForm as Form, type RecipeFields,
+  type FormErrors, type OptionalPostField, type PostForm as Form, type RecipeFields,
 } from './form'
 import { ImagesField, PromptField, StepsField, TagInput, ToolsField } from './fields'
 import styles from './PostForm.module.css'
@@ -49,6 +49,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
   const [sending, setSending] = useState(false)
   const [savedAt, setSavedAt] = useState(initialSavedAt)
   const leaving = useRef(false)
+  const resend = useRef(new Set<OptionalPostField>())
   const t = form.type
   const r = form.recipe
   const devTopic = topics.find((x) => x.id === form.topicId)?.slug === 'development'
@@ -111,7 +112,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
     setSecret(null)
     setSending(true)
     try {
-      const saved = editing ? await updatePost(postId, form, devTopic, confirm) : await createPost(form, devTopic, confirm)
+      const saved = editing ? await updatePost(postId, form, initial, devTopic, resend.current, confirm) : await createPost(form, devTopic, confirm)
       leaving.current = true
       if (!editing) clearDraft(me.id, t)
       queryClient.setQueryData(postKey(saved.id), saved)
