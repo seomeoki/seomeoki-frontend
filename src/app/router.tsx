@@ -27,6 +27,7 @@ export const routes: RouteObject[] = [
           { path: 'community/posts/:id/edit', ...page(() => import('../pages/community/CommunityWritePage')) },
           { path: 'topics/:slug', ...page(() => import('../pages/topic/TopicPage')) },
           { path: 'posts/:id', ...page(() => import('../pages/post-detail/PostDetailPage')) },
+          { path: 'community/posts/:id', ...page(() => import('../pages/post-detail/PostDetailPage')) },
           { path: 'posts/:id/edit', handle: 'member', ...page(() => import('../pages/post-edit/PostEditPage')) },
           { path: 'write', handle: 'member', ...page(() => import('../pages/post-write/PostWritePage')) },
           { path: 'users/:nickname', ...page(() => import('../pages/profile/ProfilePage')) },
