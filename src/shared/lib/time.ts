@@ -19,3 +19,7 @@ export function monthDay(iso: string, now = new Date()) {
   const day = `${date.getMonth() + 1}월 ${date.getDate()}일`
   return date.getFullYear() === now.getFullYear() ? day : `${date.getFullYear()}년 ${day}`
 }
+
+export function dateTime(iso: string) {
+  return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
+}
