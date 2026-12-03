@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { ImageIcon, Minus, Plus, RotateCcw, TriangleAlert, X } from 'lucide-react'
-import { ApiError, IMAGE_TYPES, checkImage, uploadImage } from '../../../shared/api'
+import { IMAGE_TYPES, checkImage } from '../../../shared/api'
 import { Button } from '../../../shared/ui'
 import type { TaxonomyItem } from '../../topic/api'
 import { LIMITS, type FormErrors, type ToolRow } from './form'
 import styles from './PostForm.module.css'
+import type { usePostImages } from './usePostImages'
 import { ToolRequest } from './ToolRequest'
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
@@ -74,39 +75,11 @@ export function TagInput({ tags, onChange, error }: { tags: string[]; onChange: 
   )
 }
 
-type Upload = { key: string; name: string; size: number; url?: string; error?: string; file?: File }
-
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)}MB`
 
-// 이미지는 고르는 즉시 올리고 실패한 것은 다시 올리거나 뺄 수 있다
-export function ImagesField({ label, help, urls, onChange, error }: { label: string; help: string; urls: string[]; onChange: (urls: string[]) => void; error?: string }) {
-  const [pending, setPending] = useState<Upload[]>([])
+export function ImagesField({ label, help, images, error }: { label: string; help: string; images: ReturnType<typeof usePostImages>; error?: string }) {
   const fileRef = useRef<HTMLInputElement>(null)
-  const latest = useRef(urls)
-  latest.current = urls
-
-  async function upload(item: Upload) {
-    setPending((list) => list.map((p) => (p.key === item.key ? { ...p, error: undefined } : p)))
-    try {
-      const url = await uploadImage(item.file!)
-      latest.current = [...latest.current, url]
-      onChange(latest.current)
-      setPending((list) => list.filter((p) => p.key !== item.key))
-    } catch (e) {
-      setPending((list) => list.map((p) => (p.key === item.key ? { ...p, error: e instanceof ApiError ? e.message : '이미지를 올리지 못했어요' } : p)))
-    }
-  }
-
-  function choose(files: FileList | null) {
-    if (!files) return
-    const room = LIMITS.images - urls.length - pending.length
-    const picked = [...files].slice(0, Math.max(0, room))
-    const items = picked.map((file) => ({ key: crypto.randomUUID(), name: file.name, size: file.size, file, error: checkImage(file) ?? undefined }))
-    setPending((list) => [...list, ...items])
-    items.filter((i) => !i.error).forEach(upload)
-    if (fileRef.current) fileRef.current.value = ''
-  }
-
+  const { urls, pending, choose, upload, remove, removeUrl, limitMessage } = images
   const full = urls.length + pending.length >= LIMITS.images
 
   return (
@@ -120,7 +93,7 @@ export function ImagesField({ label, help, urls, onChange, error }: { label: str
           <li key={url} className={styles.imageRow}>
             <img src={url} alt="" />
             <span>이미지 {i + 1}</span>
-            <button type="button" className={styles.iconButton} aria-label={`이미지 ${i + 1} 빼기`} onClick={() => onChange(urls.filter((u) => u !== url))}><X aria-hidden /></button>
+            <button type="button" className={styles.iconButton} aria-label={`이미지 ${i + 1} 빼기`} onClick={() => removeUrl(url)}><X aria-hidden /></button>
           </li>
         ))}
         {pending.map((p) => (
@@ -133,15 +106,20 @@ export function ImagesField({ label, help, urls, onChange, error }: { label: str
             {p.error && p.file && !checkImage(p.file) && (
               <button type="button" className={styles.iconButton} aria-label={`${p.name} 다시 올리기`} onClick={() => upload(p)}><RotateCcw aria-hidden /></button>
             )}
-            {p.error && <button type="button" className={styles.iconButton} aria-label={`${p.name} 빼기`} onClick={() => setPending((list) => list.filter((x) => x.key !== p.key))}><X aria-hidden /></button>}
+            {p.error && <button type="button" className={styles.iconButton} aria-label={`${p.name} 빼기`} onClick={() => remove(p.key)}><X aria-hidden /></button>}
           </li>
         ))}
       </ul>
       <Button id="images" variant="secondary" icon={<Plus aria-hidden />} disabled={full} onClick={() => fileRef.current?.click()} aria-describedby={error ? 'images-error' : 'images-help'}>
         이미지 고르기
       </Button>
-      <input ref={fileRef} type="file" hidden multiple accept={IMAGE_TYPES.join(',')} aria-label={`${label} 파일`} onChange={(e) => choose(e.target.files)} />
-      {error ? <FieldError id="images" message={error} /> : <p id="images-help" className={styles.help}>{help}</p>}
+      <input ref={fileRef} type="file" hidden multiple accept={IMAGE_TYPES.join(',')} aria-label={`${label} 파일`} onChange={(e) => {
+        choose(Array.from(e.target.files ?? []))
+        e.target.value = ''
+      }} />
+      <p id="images-help" className={styles.help}>작성 칸에 복사한 이미지를 붙여넣을 수 있어요. {help}</p>
+      {error && <FieldError id="images" message={error} />}
+      {limitMessage && <p className={styles.error} role="alert">{limitMessage}</p>}
     </div>
   )
 }

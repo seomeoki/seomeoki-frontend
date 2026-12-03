@@ -6,6 +6,7 @@ import { LoginRequired, LogoutButton, meQueryKey, useMe } from '../../features/a
 import { useTools, useTopics } from '../../features/topic/api'
 import { updateProfile, useProfile, type Profile } from '../../features/user'
 import { ApiError, IMAGE_TYPES, uploadImage } from '../../shared/api'
+import { pasteImages } from '../../shared/lib/clipboard'
 import { Avatar, Button, Chip, ConfirmModal, Input, Textarea, iconButtonClass, useToast } from '../../shared/ui'
 import styles from './SettingsPage.module.css'
 
@@ -76,7 +77,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   }
 
   async function choosePhoto(file?: File) {
-    if (!file) return
+    if (!file || uploading || saving) return
     setPhotoError(undefined)
     setUploading(true)
     try {
@@ -131,24 +132,31 @@ function ProfileForm({ profile }: { profile: Profile }) {
           <ArrowLeft aria-hidden />
         </Link>
         <h1 className="text-headline">프로필 편집</h1>
-        <Button variant="ghost" className={styles.save} loading={saving} onClick={save}>저장</Button>
+        <Button variant="ghost" className={styles.save} loading={saving} disabled={uploading} onClick={save}>저장</Button>
       </header>
 
       {saveError && (
         <div className={styles.banner} role="alert">
           <TriangleAlert aria-hidden />
           <p>{saveError}</p>
-          <Button variant="ghost" onClick={save}>다시 시도</Button>
+          <Button variant="ghost" disabled={uploading || saving} onClick={save}>다시 시도</Button>
         </div>
       )}
 
-      <div className={styles.photo}>
+      <div className={styles.photo} role="group" aria-label="프로필 사진" tabIndex={-1} onPaste={(event) => pasteImages(event, (files) => {
+        if (uploading || saving) return
+        if (files.length > 1) {
+          setPhotoError('프로필 사진은 한 장씩 붙여넣어 주세요')
+          return
+        }
+        void choosePhoto(files[0])
+      })}>
         <Avatar nickname={nickname || profile.nickname} src={imageUrl} size={64} />
         <div className={styles.photoText}>
-          <Button variant="secondary" icon={<ImageIcon aria-hidden />} loading={uploading} onClick={() => fileRef.current?.click()}>
+          <Button variant="secondary" icon={<ImageIcon aria-hidden />} loading={uploading} disabled={saving} aria-describedby="photo-help" onClick={() => fileRef.current?.click()}>
             {uploading ? '사진 올리는 중' : photoError ? '사진 다시 고르기' : '사진 바꾸기'}
           </Button>
-          <p className={styles.hint}>정사각형 사진이 잘 보여요. 5MB까지 올릴 수 있어요</p>
+          <p id="photo-help" className={styles.hint}>이 영역에 복사한 사진을 붙여넣을 수 있어요. 정사각형 사진이 잘 보여요. 최대 5MB</p>
           <input ref={fileRef} type="file" accept={IMAGE_TYPES.join(',')} hidden onChange={(e) => choosePhoto(e.target.files?.[0])} aria-label="프로필 사진 파일" />
         </div>
       </div>

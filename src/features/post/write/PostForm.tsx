@@ -4,7 +4,7 @@ import { ArrowLeft, Check, TriangleAlert } from 'lucide-react'
 import { useBeforeUnload, useBlocker, useNavigate } from 'react-router'
 import { ApiError, type FieldError as ServerFieldError } from '../../../shared/api'
 import { Markdown } from '../../../shared/markdown/Markdown'
-import { copyText } from '../../../shared/lib/clipboard'
+import { copyText, pasteImages } from '../../../shared/lib/clipboard'
 import { Button, ConfirmModal, Input, SecretConfirm, Select, Tag, Textarea, iconButtonClass, useToast } from '../../../shared/ui'
 import type { Me } from '../../auth'
 import { RecipeView } from '../../recipe/RecipeView'
@@ -17,6 +17,7 @@ import {
   type FormErrors, type OptionalPostField, type PostForm as Form, type RecipeFields,
 } from './form'
 import { ImagesField, PromptField, StepsField, TagInput, ToolsField } from './fields'
+import { usePostImages } from './usePostImages'
 import { SourceRecipeField } from './SourceRecipeField'
 import styles from './PostForm.module.css'
 
@@ -125,6 +126,8 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
       return next
     })
   }
+  const images = usePostImages(form.imageUrls, (imageUrls) => set({ imageUrls }))
+
   const setRecipe = (patch: Partial<RecipeFields>) => {
     setTouched(true)
     setForm((f) => ({ ...f, recipe: { ...f.recipe, ...patch } }))
@@ -143,6 +146,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
   }
 
   async function submit(confirm?: boolean) {
+    if (images.uploading || sending) return
     const found = validate(form)
     setErrors(found)
     setBanner(undefined)
@@ -230,7 +234,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
       <header className={styles.header}>
         <button type="button" className={iconButtonClass} aria-label="뒤로 가기" onClick={() => dirty ? setBackRequested(true) : onBack()}><ArrowLeft aria-hidden /></button>
         <h1 className="text-headline">{editing ? `${postTypeLabel[t]} 고치기` : writeTitle[t]}</h1>
-        <Button variant="ghost" className={styles.publish} loading={sending} onClick={() => submit()}>{editing ? '저장' : '게시'}</Button>
+        <Button variant="ghost" className={styles.publish} loading={sending} disabled={images.uploading} onClick={() => submit()}>{editing ? '저장' : '게시'}</Button>
       </header>
 
       <div className={styles.tabs} role="tablist" aria-label="작성과 미리보기">
@@ -250,7 +254,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
           <div>
             <p className="text-body-2-strong">{banner.title}</p>
             <p>{banner.text}</p>
-            {banner.kind === 'fail' && <Button variant="ghost" className={styles.retry} onClick={() => submit()}>다시 시도</Button>}
+            {banner.kind === 'fail' && <Button variant="ghost" className={styles.retry} disabled={images.uploading || sending} onClick={() => submit()}>다시 시도</Button>}
           </div>
         </div>
       )}
@@ -260,7 +264,9 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
           <Preview form={form} devTopic={devTopic} />
         </div>
       ) : (
-        <div id="panel-write" role="tabpanel" aria-labelledby="tab-write" className={styles.fields}>
+        <div id="panel-write" role="tabpanel" aria-labelledby="tab-write" className={styles.fields} tabIndex={-1} onPaste={(event) => {
+          if (!sending) pasteImages(event, images.choose)
+        }}>
           <Input
             id="title"
             label={required ? '제목' : '제목 (선택)'}
@@ -279,7 +285,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
           )}
 
           {t === 'RESULT' && (
-            <ImagesField label="이미지" help="본문에 이미지나 링크 중 하나는 있어야 해요. 이미지가 없으면 본문에 링크를 적어 주세요" urls={form.imageUrls} onChange={(imageUrls) => set({ imageUrls })} error={errors.images} />
+            <ImagesField label="이미지" help="본문에 이미지나 링크 중 하나는 있어야 해요. 이미지가 없으면 본문에 링크를 적어 주세요" images={images} error={errors.images} />
           )}
 
           {t !== 'RECIPE' && (
@@ -334,7 +340,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
                 <legend className={styles.label}>결과 예시</legend>
                 <p className={styles.help}>이미지, 글, 링크 중 하나 이상 넣어 주세요</p>
                 <Textarea id="resultText" label="결과 글 (선택)" rows={4} maxLength={LIMITS.long} value={r.resultText} onChange={(e) => setRecipe({ resultText: e.target.value })} error={errors.resultText} helper="받은 결과를 그대로 붙여 넣어도 돼요" />
-                <ImagesField label="결과 이미지 (선택)" help="PNG, JPEG, WebP, GIF 파일 5MB까지, 10장까지 올릴 수 있어요" urls={form.imageUrls} onChange={(imageUrls) => set({ imageUrls })} error={errors.images} />
+                <ImagesField label="결과 이미지 (선택)" help="PNG, JPEG, WebP, GIF 파일 5MB까지, 10장까지 올릴 수 있어요" images={images} error={errors.images} />
                 <Input id="resultLink" label="결과 링크 (선택)" type="url" maxLength={LIMITS.link} value={r.resultLink} onChange={(e) => setRecipe({ resultLink: e.target.value })} error={errors.resultLink} helper="공유 링크가 있으면 넣어 주세요" />
               </fieldset>
               <Textarea id="troubleshooting" label="잘 안될 때 (선택)" rows={3} maxLength={LIMITS.long} value={r.troubleshooting} onChange={(e) => setRecipe({ troubleshooting: e.target.value })} helper="자주 막히는 부분과 푸는 방법을 적어 주세요" error={errors.troubleshooting} />
@@ -342,7 +348,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
           )}
 
           {(t === 'STORY' || t === 'TIP' || t === 'QUESTION') && (
-            <ImagesField label={t === 'QUESTION' ? '화면 캡처 (선택)' : '이미지 (선택)'} help="PNG, JPEG, WebP, GIF 파일 5MB까지, 10장까지 올릴 수 있어요" urls={form.imageUrls} onChange={(imageUrls) => set({ imageUrls })} error={errors.images} />
+            <ImagesField label={t === 'QUESTION' ? '화면 캡처 (선택)' : '이미지 (선택)'} help="PNG, JPEG, WebP, GIF 파일 5MB까지, 10장까지 올릴 수 있어요" images={images} error={errors.images} />
           )}
 
           <TagInput tags={form.tags} onChange={(tags) => set({ tags })} error={errors.tags} />
@@ -399,7 +405,7 @@ function Preview({ form, devTopic }: { form: Form; devTopic: boolean }) {
         tried: { successCount: 0, failCount: 0, lastSuccessAt: null }, sourceRecipe: r.sourceRecipe ?? null,
       }
     : null
-  const isEmpty = !form.title.trim() && !form.body.trim() && !r.prompt.trim() && !r.sourceRecipe
+  const isEmpty = !form.title.trim() && !form.body.trim() && !r.prompt.trim() && !r.sourceRecipe && form.imageUrls.length === 0
 
   if (isEmpty) return <p className={styles.help}>아직 미리 볼 내용이 없어요. 작성 탭에서 내용을 적어 주세요</p>
 
