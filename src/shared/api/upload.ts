@@ -25,6 +25,6 @@ export async function uploadImage(file: File) {
   } catch {
     throw new ApiError(0, { code: 'NETWORK_ERROR', message: '인터넷 연결을 확인해 주세요' })
   }
-  if (!response.ok) throw new ApiError(response.status, { code: 'UPLOAD_FAILED', message: '이미지를 올리지 못했어요. 잠시 뒤 다시 시도해 주세요' })
+  if (!response.ok) throw new ApiError(response.status, { code: 'UPLOAD_FAILED', message: '이미지를 올리지 못했어요. 잠시 뒤 다시 시도해 주세요' }, response.headers.get('Retry-After'))
   return presign.fileUrl
 }

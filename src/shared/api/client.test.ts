@@ -45,4 +45,21 @@ describe('api', () => {
     mockFetch(new TypeError('Failed to fetch'))
     await expect(api('/posts')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' })
   })
+
+  it('Retry-After의 대기 초와 HTTP 날짜를 읽고 없는 값과 잘못된 값은 무시한다', async () => {
+    const timestamp = Date.UTC(2026, 0, 2, 3, 4, 5)
+    const now = vi.spyOn(Date, 'now').mockReturnValue(timestamp)
+    try {
+      for (const [value, expected] of [
+        ['60', new Date(timestamp + 60_000)],
+        [new Date(timestamp).toUTCString(), new Date(timestamp)],
+        ['', null], ['-1', null], ['invalid', null],
+      ] as const) {
+        mockFetch(new Response(null, { status: 429, headers: value ? { 'Retry-After': value } : {} }))
+        await expect(api('/files/presign')).rejects.toMatchObject({ retryAt: expected })
+      }
+    } finally {
+      now.mockRestore()
+    }
+  })
 })
