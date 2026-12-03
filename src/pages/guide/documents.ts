@@ -1,3 +1,5 @@
+import { contactDetails } from './contact'
+
 // 안내 문서 본문. 명세에 본문이 없어 서비스 규칙을 바탕으로 쓴 초안이다. 운영 검토 뒤 고친다
 export const guideDocs: Record<string, { title: string; updated: string; body: string }> = {
   rules: {
@@ -63,7 +65,7 @@ export const guideDocs: Record<string, { title: string; updated: string; body: s
   },
   privacy: {
     title: '개인정보 처리방침',
-    updated: '2026년 12월 3일',
+    updated: '2026년 12월 4일',
     body: `## 모으는 정보
 
 - 카카오, 네이버, 구글에서 로그인 회원을 구분하기 위해 알려 주는 식별값
@@ -89,7 +91,9 @@ export const guideDocs: Record<string, { title: string; updated: string; body: s
 
 ## 문의
 
-서비스 운영자 이름과 공개 문의처는 확정한 뒤 이 문서에 안내해요.`,
+${contactDetails}
+
+[신고 및 문의 방법 보기](/guide/contact)`,
   },
   license: {
     title: '위키 공개 라이선스',
@@ -107,5 +111,22 @@ export const guideDocs: Record<string, { title: string; updated: string; body: s
 ## 커뮤니티 글과 구분
 
 레시피와 질문 등 커뮤니티 글의 권리는 쓴 사람에게 있어요. 위키에서 참고한 글은 근거 글로 연결하고, 다른 사람의 문장을 옮길 때는 이용 조건을 먼저 확인해 주세요.`,
+  },
+  contact: {
+    title: '신고 및 문의',
+    updated: '2026년 12월 4일',
+    body: `## 운영자에게 연락하기
+
+${contactDetails}
+
+## 삭제나 조치를 요청할 때
+
+이메일 제목에 ‘개인정보 삭제 요청’, ‘권리침해 신고’, ‘처리 결과 이의제기’ 등 요청하는 일을 적어 주세요. 본문에는 해당 게시물이나 이미지의 주소, 문제가 되는 부분과 요청 이유, 원하는 조치를 적어 주세요. 위키 이전 판에 문제가 있으면 해당 판도 알려 주세요. 계정에 접속할 수 없거나 회원이 아닌 분도 같은 방법으로 요청할 수 있습니다.
+
+**주민등록번호, 비밀번호, 인증 키를 보내거나 공개 댓글에 증빙을 올리지 마세요.** 확인에 필요한 자료가 더 있으면 운영자가 회신으로 안내합니다. 대리인이 요청하는 경우에는 대리 권한을 확인할 수 있습니다.
+
+## 외부 상담과 저작권 서식
+
+개인정보 침해 상담은 개인정보침해신고센터 118, 분쟁 조정은 개인정보분쟁조정위원회 1833-6972에서 받을 수 있습니다. 저작권법에 따른 복제·전송 중단 또는 재개 요청에 필요한 신청서와 첨부자료는 [저작권법 시행규칙](https://www.law.go.kr/법령/저작권법시행규칙)에서 확인하세요.`,
   },
 }

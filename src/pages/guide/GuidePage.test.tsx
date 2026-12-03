@@ -10,7 +10,15 @@ import GuidePage from './GuidePage'
 afterEach(() => vi.unstubAllGlobals())
 
 describe('안내', () => {
-  it('네 문서를 보여 주고 서로 오간다', async () => {
+  it('비회원이 신고 주소와 메일을 확인한다', async () => {
+    mockApi(() => unauthorized())
+    renderRoutes([{ path: '/guide/:doc', element: <GuidePage /> }], '/guide/privacy')
+    await userEvent.click(await screen.findByRole('link', { name: '신고 및 문의' }))
+    expect(await screen.findByRole('heading', { level: 1, name: '신고 및 문의' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'devjack050700@gmail.com' })).toHaveAttribute('href', 'mailto:devjack050700@gmail.com')
+  })
+
+  it('안내 문서 사이를 오간다', async () => {
     mockApi(() => unauthorized())
     const { router } = renderRoutes([{ path: '/guide/:doc', element: <GuidePage /> }], '/guide/rules')
     expect(await screen.findByRole('heading', { name: '이용 규칙', level: 1 })).toBeInTheDocument()
