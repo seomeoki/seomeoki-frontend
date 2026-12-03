@@ -21,6 +21,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, ...page(() => import('../pages/home/HomePage')) },
           { path: 'topics', ...page(() => import('../pages/topic-list/TopicListPage')) },
+          { path: 'community', ...page(() => import('../pages/community/CommunityPage')) },
           { path: 'topics/:slug', ...page(() => import('../pages/topic/TopicPage')) },
           { path: 'posts/:id', ...page(() => import('../pages/post-detail/PostDetailPage')) },
           { path: 'posts/:id/edit', handle: 'member', ...page(() => import('../pages/post-edit/PostEditPage')) },
