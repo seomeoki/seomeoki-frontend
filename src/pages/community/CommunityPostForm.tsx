@@ -191,7 +191,8 @@ export function CommunityPostForm({ me, id, initial, savedAt: initialSavedAt }: 
       body={(editing ? '저장하지 않으면 변경한 내용이 사라져요.' : discard ? '임시 저장하지 못했어요. 나가면 마지막 입력이 사라질 수 있어요.' : '이 기기에 임시 저장해 다음에 이어서 쓸 수 있어요.') +
         (images.uploading ? ' 올리는 중인 이미지는 복원할 수 없어요.' : '')}
       confirmLabel={discard ? '저장하지 않고 나가기' : '나가기'} cancelLabel={editing ? '계속 고치기' : '계속 쓰기'}
-      onCancel={() => { setDiscard(false); blocker.reset?.(); requestAnimationFrame(() => lastInput.current?.focus()) }}
+      returnFocusRef={lastInput}
+      onCancel={() => { setDiscard(false); blocker.reset?.() }}
       onConfirm={() => {
         if (!editing && !discard && !save()) { setDiscard(true); return }
         leaving.current = true
