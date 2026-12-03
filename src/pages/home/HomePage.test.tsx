@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '../../app/layout/AppLayout'
@@ -11,9 +11,13 @@ const post = (id: number, extra: object = {}) => ({
   id, type: 'STORY', title: `글 ${id}`, excerpt: '본문', topicId: 7, author, tags: [], thumbnailUrl: null,
   answered: false, likeCount: 3, commentCount: 1, saveCount: 0, createdAt: new Date().toISOString(), ...extra,
 })
-const routes = [{ element: <AppLayout />, children: [{ path: '/', element: <HomePage /> }] }]
+const routes = [{ element: <AppLayout />, children: [
+  { path: '/', element: <HomePage /> },
+  { path: '/posts/:id', element: <h1>글 상세</h1> },
+  { path: '/users/:nickname', element: <h1>회원 프로필</h1> },
+] }]
 
-function setup({ me = member as object | null, pages = {} as Record<string, unknown> } = {}) {
+function setup({ me = member as object | null, pages = {} as Record<string, unknown>, sidebarQuestions = () => Response.json({ items: [], nextCursor: null }) } = {}) {
   const requests: string[] = []
   mockApi((url) => {
     const path = url.pathname.replace('/api/v1', '')
@@ -23,6 +27,7 @@ function setup({ me = member as object | null, pages = {} as Record<string, unkn
     if (path === '/users/recommended') return Response.json([{ user: { id: 3, nickname: '퀴즈만드는민서', profileImageUrl: null, withdrawn: false }, bio: '문제 만드는 법', following: false }])
     if (path === '/posts') {
       requests.push(url.search)
+      if (url.searchParams.get('unanswered') === 'true') return sidebarQuestions()
       const key = `${url.searchParams.get('feed')}:${url.searchParams.get('cursor') ?? ''}`
       return Response.json(pages[key] ?? { items: [], nextCursor: null })
     }
@@ -33,6 +38,41 @@ function setup({ me = member as object | null, pages = {} as Record<string, unkn
 afterEach(() => vi.unstubAllGlobals())
 
 describe('홈', () => {
+  it('넓은 화면에서 질문과 회원 링크를 키보드로 열 수 있다', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    const requests = setup({ sidebarQuestions: () => Response.json({ items: [post(7, { type: 'QUESTION', title: '답변 대기 질문' })], nextCursor: null }) })
+    const { router } = renderRoutes(routes, '/')
+    const sidebar = within(await screen.findByRole('complementary', { name: '홈 모아 보기' }))
+    const question = await sidebar.findByRole('link', { name: '답변 대기 질문' })
+    expect(requests).toContain('?feed=all&sort=latest&type=QUESTION&unanswered=true&size=3')
+    question.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: '글 상세' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/posts/7')
+    await act(() => router.navigate(-1))
+    const people = within(await screen.findByRole('region', { name: '활발한 사람' }))
+    const person = await people.findByRole('link', { name: '퀴즈만드는민서' })
+    person.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: '회원 프로필' })).toBeInTheDocument()
+    expect(decodeURIComponent(router.state.location.pathname)).toBe('/users/퀴즈만드는민서')
+  })
+
+  it('질문 목록을 다시 불러오는 동안에도 피드와 사람 목록을 표시한다', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    const sidebarQuestions = vi.fn()
+      .mockImplementationOnce(() => Response.json({ code: 'INTERNAL_ERROR', message: '오류' }, { status: 500 }))
+      .mockImplementation(() => Response.json({ items: [], nextCursor: null }))
+    setup({ pages: { 'all:': { items: [post(1)], nextCursor: null } }, sidebarQuestions })
+    renderRoutes(routes, '/')
+    const questions = within(await screen.findByRole('region', { name: '답변을 기다리는 질문' }))
+    expect(await questions.findByRole('alert')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '글 1' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '퀴즈만드는민서' })).toBeInTheDocument()
+    await userEvent.click(questions.getByRole('button', { name: '다시 시도' }))
+    expect(await questions.findByText('답변을 기다리는 질문이 없어요')).toBeInTheDocument()
+  })
+
   it('서버가 고정한 글에 고정 표시를 붙이고 더 보기로 다음 글을 붙인다', async () => {
     setup({ pages: { 'all:': { items: [post(1, { pinned: true }), post(2)], nextCursor: '2' }, 'all:2': { items: [post(3)], nextCursor: null } } })
     renderRoutes(routes, '/')
@@ -63,10 +103,22 @@ describe('홈', () => {
   })
 
   it('팔로우한 사람이 없으면 활동 중인 사람을 추천한다', async () => {
-    setup()
+    const requests = setup()
     renderRoutes(routes, '/?feed=following')
     expect(await screen.findByText('아직 팔로우한 사람이 없어요')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: '퀴즈만드는민서 팔로우' })).toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: '홈 모아 보기' })).not.toBeInTheDocument()
+    expect(requests.some((request) => request.includes('unanswered'))).toBe(false)
+  })
+
+  it('넓은 화면에서 팔로잉 피드가 비면 추천을 오른쪽에 한 번만 보여 준다', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    setup()
+    renderRoutes(routes, '/?feed=following')
+    await screen.findByText('아직 팔로우한 사람이 없어요')
+    const sidebar = within(screen.getByRole('complementary', { name: '홈 모아 보기' }))
+    expect(await sidebar.findByRole('link', { name: '퀴즈만드는민서' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '퀴즈만드는민서 팔로우' })).toHaveLength(1)
   })
 
   it('다음 글을 불러오지 못하면 위의 글을 둔 채 다시 시도를 보여 준다', async () => {
