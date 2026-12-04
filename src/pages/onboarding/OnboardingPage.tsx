@@ -131,7 +131,7 @@ export default function OnboardingPage() {
         <title>반가워요 | 써머키</title>
         <h1 ref={headingRef} tabIndex={-1} className="text-title-2">반가워요, {me.nickname}님</h1>
         <p className={styles.description}>
-          어떤 일에 AI를 쓰고 있는지 짧게 소개해 볼까요? 가입 인사는 이야기 유형으로 올라가고, 비슷한 걸 하는 사람들이 먼저 말을 걸어 줄 거예요
+          어떤 일에 AI를 쓰고 있는지 짧게 소개해 볼까요? 가입 인사는 자유 글로 올라가고, 비슷한 걸 하는 사람들이 먼저 말을 걸어 줄 거예요
         </p>
         <div className={styles.examples}>
           <p className="text-caption-1">이렇게 시작해도 좋아요</p>

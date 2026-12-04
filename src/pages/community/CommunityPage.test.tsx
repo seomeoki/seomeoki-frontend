@@ -162,5 +162,5 @@ it('목록 재시도 후 게시판과 커뮤니티 상세 주소를 복원한다
   expect(card.getByText('AI 철학')).toBeVisible()
   expect(card.getByRole('link', { name: '자율성과 책임' })).toHaveAttribute('href', '/community/posts/12')
   expect(card.getByText('댓글 1')).toBeVisible()
-  expect(card.queryByText('이야기')).not.toBeInTheDocument()
+  expect(card.queryByText('자유')).not.toBeInTheDocument()
 })
