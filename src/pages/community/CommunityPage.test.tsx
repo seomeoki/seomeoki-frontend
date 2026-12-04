@@ -55,6 +55,35 @@ it('방문자가 첫 글 쓰기를 누르면 현재 게시판에서 로그인 �
   expect(router.state.location.pathname).toBe('/community')
 })
 
+it('읽었던 게시판과 현재 탭을 선택하면 이전 쪽을 비우고 첫 쪽부터 다시 읽는다', async () => {
+  vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+  const cursors: (string | null)[] = []
+  setup('ACTIVE', (url) => {
+    if (url.searchParams.has('board')) return Response.json({ items: [], nextCursor: null })
+    const cursor = url.searchParams.get('cursor')
+    cursors.push(cursor)
+    const post = {
+      id: cursors.length, title: `글 ${cursors.length}`, space: 'COMMUNITY', board: 'FREE',
+      excerpt: '본문', author: { nickname: '테스트' }, createdAt: '2026-12-01T00:00:00Z',
+    }
+    return Response.json({ items: [post], nextCursor: cursor ? null : 'next' })
+  })
+  const { client } = renderRoutes(routes, '/community')
+  client.setQueryDefaults(['community', 'posts'], { staleTime: Infinity })
+  const tabs = within(await screen.findByRole('navigation', { name: '게시판' }))
+  await userEvent.click(await screen.findByRole('button', { name: '글 더 보기' }))
+  await screen.findByRole('article', { name: '글 2' })
+  await userEvent.click(tabs.getByRole('link', { name: '자유' }))
+  await screen.findByText('자유 게시판에 아직 글이 없어요')
+  const all = tabs.getByRole('link', { name: '전체' })
+  await userEvent.click(all)
+  await screen.findByRole('article', { name: '글 3' })
+  expect(screen.queryByRole('article', { name: '글 2' })).not.toBeInTheDocument()
+  await userEvent.click(all)
+  await screen.findByRole('article', { name: '글 4' })
+  expect(cursors).toEqual([null, 'next', null, null])
+})
+
 function delayedSession() {
   let respond!: (response: Response) => void
   const response = new Promise<Response>((resolve) => { respond = resolve })
