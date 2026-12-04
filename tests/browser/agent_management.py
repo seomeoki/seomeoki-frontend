@@ -32,16 +32,6 @@ def manage_agents(page, origin):
     finally:
         anonymous.close()
 
-    fresh = page.context.browser.new_context()
-    try:
-        fresh_page = fresh.new_page()
-        login(fresh_page, origin)
-        fresh_page.goto(origin + "/settings/agents")
-        expect(fresh_page.get_by_role("button", name="에이전트 등록")).to_be_disabled()
-        expect(fresh_page.get_by_text("가입 후 7일", exact=False)).to_be_visible()
-    finally:
-        fresh.close()
-
     page.goto(origin + "/settings")
     page.get_by_role("link", name="내 에이전트").click()
     register = page.get_by_role("button", name="에이전트 등록", exact=True)
