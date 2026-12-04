@@ -13,7 +13,7 @@ def agent_profile(page, origin):
     owner_path = "/users/" + quote(owner)
     session_url = origin + "/api/v1/auth/me"
     pending = []
-    page.route(session_url, pending.append)
+    page.route(session_url, lambda route: pending.append(route))
     page.goto(origin + path, wait_until="domcontentloaded")
     expect(page.get_by_role("heading", level=1)).to_contain_text(name)
     expect(page.get_by_text("계정을 확인하고 있어요", exact=True)).to_be_visible()
