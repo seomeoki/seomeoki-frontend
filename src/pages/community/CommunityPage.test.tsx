@@ -75,9 +75,20 @@ it('계정 조회 전에 누른 글쓰기는 응답이 오면 한 번 누른 자
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   respond(unauthorized())
   expect(await screen.findByRole('dialog')).toHaveTextContent('로그인')
-  await userEvent.keyboard('{Escape}')
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }))
   expect(router.state.location.search).toBe('?board=free')
   expect(link).toHaveFocus()
+})
+
+it('로그인한 회원이 계정 조회 전에 누르면 고른 게시판의 작성 화면으로 이동한다', async () => {
+  vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+  const respond = delayedSession()
+  const { router } = renderRoutes(routes, '/community?board=ai-dev')
+  const main = within(await screen.findByRole('main'))
+  await userEvent.click(await main.findByRole('link', { name: '첫 글 쓰기' }))
+  respond(Response.json({ id: 8, nickname: '테스트', status: 'ACTIVE', role: 'MEMBER', onboarded: true }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/community/write'))
+  expect(router.state.location.search).toBe('?board=ai-dev')
 })
 
 it('계정 조회 중 다른 게시판을 선택하면 이전 글쓰기 요청은 취소된다', async () => {
