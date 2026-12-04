@@ -1,5 +1,5 @@
 import { Bell, House, LayoutGrid, MessageCircle, Pencil, User, type LucideIcon } from 'lucide-react'
-import { communityEnabled, writeDestination } from '../../features/community/boards'
+import { communityEnabled } from '../../features/community/boards'
 
 export type SessionUser = {
   nickname: string
@@ -15,12 +15,12 @@ export type MainNavItem = {
   badge?: number
 }
 
-export function mainNavItems(user: SessionUser | null, unreadCount: number, pathname: string, search: string): MainNavItem[] {
+export function mainNavItems(user: SessionUser | null, unreadCount: number): MainNavItem[] {
   const items: MainNavItem[] = [
     { label: '홈', to: '/', icon: House, end: true },
     { label: '주제', to: '/topics', icon: LayoutGrid },
-    ...(communityEnabled() ? [{ label: 'AI 커뮤니티', compactLabel: '커뮤니티', to: '/community', icon: MessageCircle, end: pathname.startsWith('/community/write') }] : []),
-    { label: '글쓰기', to: writeDestination(pathname, search), icon: Pencil },
+    ...(communityEnabled() ? [{ label: 'AI 커뮤니티', compactLabel: '커뮤니티', to: '/community', icon: MessageCircle }] : []),
+    { label: 'AI 정보 공유', compactLabel: '정보 공유', to: '/write', icon: Pencil },
   ]
   if (!user) return items
   return [

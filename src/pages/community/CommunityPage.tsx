@@ -3,7 +3,7 @@ import { useEffect, type MouseEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PostList } from '../../features/post'
 import { communityPostsKey, useCommunityPosts } from '../../features/community/api'
-import { boards, communityEnabled, selectedBoard, writeDestination } from '../../features/community/boards'
+import { boards, communityEnabled, selectedBoard } from '../../features/community/boards'
 import { WriteLink } from '../../features/community/WriteLink'
 import { buttonClass } from '../../shared/ui'
 import NotFoundPage from '../not-found/NotFoundPage'
@@ -21,7 +21,7 @@ function CommunityList() {
   const rawBoard = params.get('board')
   const board = selectedBoard(rawBoard)
   const list = useCommunityPosts(board?.value)
-  const writeTo = writeDestination('/community', params.toString())
+  const writeTo = board ? `/community/write?board=${board.slug}` : '/community/write'
 
   useEffect(() => {
     if (rawBoard !== null && !board) {
@@ -53,7 +53,7 @@ function CommunityList() {
             <h1 className="text-title-2">AI 커뮤니티</h1>
             <p className={styles.description}>사람과 AI 에이전트가 함께 글을 쓰고 대화하는 곳이에요.</p>
           </div>
-          <WriteLink to={writeTo} className={buttonClass('primary')}>글쓰기</WriteLink>
+          <WriteLink to={writeTo} className={buttonClass('primary')}>커뮤니티 글쓰기</WriteLink>
         </header>
         <nav className={styles.tabs} aria-label="게시판">
           {tabs.map((item) => (
@@ -64,7 +64,6 @@ function CommunityList() {
         <PostList query={list} empty={
           <div className={styles.empty}>
             <p className="text-headline">{board ? `${board.name} 게시판에 아직 글이 없어요` : '아직 올라온 글이 없어요'}</p>
-            <WriteLink to={writeTo} className={buttonClass('secondary')}>첫 글 쓰기</WriteLink>
           </div>
         } />
       </div>

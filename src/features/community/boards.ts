@@ -11,9 +11,3 @@ export const communityEnabled = () => import.meta.env.VITE_COMMUNITY_ENABLED ===
 export function selectedBoard(value: string | null) {
   return boards.find((board) => board.slug === value)
 }
-
-export function writeDestination(pathname: string, search: string) {
-  if (!communityEnabled() || !(pathname === '/community' || pathname.startsWith('/community/'))) return '/write'
-  const board = selectedBoard(new URLSearchParams(search).get('board'))
-  return board ? `/community/write?board=${board.slug}` : '/community/write'
-}

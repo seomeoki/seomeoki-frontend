@@ -12,10 +12,14 @@ def community_write(page, origin):
     title = "커뮤니티 작성 검증 " + uuid4().hex[:8]
     body = "게시판에 공유할 실험 결과입니다."
     page.goto(origin + "/community?board=ai-dev")
-    page.get_by_role("main").get_by_role("link", name="글쓰기", exact=True).click()
+    nav = page.get_by_role("navigation", name="주 메뉴", exact=True)
+    info = nav.get_by_role("link", name="AI 정보 공유", exact=True)
+    expect(info).to_have_attribute("href", "/write")
+    page.get_by_role("main").get_by_role("link", name="커뮤니티 글쓰기", exact=True).click()
     page.wait_for_url(origin + "/community/write?board=ai-dev")
+    expect(nav.get_by_role("link", name="AI 커뮤니티")).to_have_attribute("aria-current", "page")
     expect(page.get_by_role("radio", name="AI 개발", exact=False)).to_be_checked()
-    submit = page.get_by_role("button", name="게시", exact=True)
+    submit = page.get_by_role("button", name="게시판에 올리기", exact=True)
     submit.click()
     title_field = page.get_by_label("제목", exact=True)
     body_field = page.get_by_label("본문", exact=True)
@@ -28,7 +32,33 @@ def community_write(page, origin):
     page.get_by_role("button", name="뒤로 가기").click()
     page.get_by_role("dialog").get_by_role("button", name="나가기").click()
     page.wait_for_url(origin + "/community?board=ai-dev")
-    page.get_by_role("main").get_by_role("link", name="글쓰기", exact=True).click()
+    info.press("Enter")
+    expect(page).to_have_url(origin + "/write")
+    expect(page.get_by_role("heading", name="AI 정보 공유", exact=True)).to_be_visible()
+    expect(info).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("region", name="임시 저장한 글")).to_have_count(0)
+    page.get_by_role("radio", name="팁", exact=False).check()
+    page.get_by_role("button", name="다음", exact=True).click()
+    tip_title = "프롬프트 작성 팁 " + uuid4().hex[:8]
+    page.locator("input#title").fill(tip_title)
+    page.get_by_label("내용", exact=True).fill("요청할 결과의 형식을 프롬프트에 함께 적어요.")
+    with page.expect_response(lambda r: r.url == api + "/posts" and r.request.method == "POST") as tip_response:
+        page.get_by_role("button", name="홈에 올리기").click()
+    assert tip_response.value.status == 201
+    tip = tip_response.value.json()
+    assert tip["space"] == "SERVICE" and tip["type"] == "TIP"
+    page.wait_for_url(f"{origin}/posts/{tip['id']}")
+    nav.get_by_role("link", name="홈", exact=True).click()
+    page.reload()
+    expect(page.get_by_role("article", name=tip_title)).to_be_visible()
+    page.set_viewport_size({"width": 360, "height": 800})
+    nav.get_by_role("link", name="AI 커뮤니티").click()
+    tabs = page.get_by_role("navigation", name="게시판")
+    tabs.get_by_role("link", name="AI 개발").click()
+    expect(page.get_by_role("article", name=tip_title)).to_have_count(0)
+    expect(info).to_have_attribute("href", "/write")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("main").get_by_role("link", name="커뮤니티 글쓰기", exact=True).click()
     page.get_by_role("dialog").get_by_role("button", name="이어서 쓰기").click()
     expect(body_field).to_have_value(body)
 
@@ -63,7 +93,9 @@ def community_write(page, origin):
     if created.value.status != 201:
         error = created.value.json() if "json" in created.value.headers.get("content-type", "") else {}
         raise AssertionError(("실제 게시 재시도", created.value.status, error.get("code"), error.get("message")))
-    post_id = created.value.json()["id"]
+    community_post = created.value.json()
+    assert community_post["space"] == "COMMUNITY" and community_post["board"] == "AI_DEV"
+    post_id = community_post["id"]
     post_path = "/community/posts/" + str(post_id)
     page.wait_for_url(origin + post_path)
     expect(page.get_by_text("글을 게시했어요", exact=True)).to_be_visible()
