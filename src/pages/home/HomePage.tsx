@@ -5,6 +5,7 @@ import { POST_TYPES, PostList, postTypeLabel, useListFilter, usePostList, type F
 import { Button, Chip } from '../../shared/ui'
 import { PersonList, PersonRow, useRecommendedPeople } from '../../features/user'
 import { HomeSidebar } from './HomeSidebar'
+import { HomeIntro, HomeSearch } from './HomeIntro'
 import styles from './HomePage.module.css'
 
 const desktop = '(min-width: 1200px)'
@@ -35,9 +36,9 @@ export default function HomePage() {
 
   return (
     <section className={styles.page} data-wide>
-      <title>써머키</title>
-      <h1 className="visually-hidden">홈</h1>
+      <HomeSearch />
       <div className={styles.feedColumn}>
+        <HomeIntro />
         <div className={styles.toolbar}>
           <div className={styles.feeds} role="group" aria-label="보여 줄 글">
             {(['all', 'following'] as const).map((value) => (
