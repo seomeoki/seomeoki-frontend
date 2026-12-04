@@ -41,6 +41,18 @@
   background: var(--color-bg-brand);
 }
 
+@media (hover: hover) {
+  .tabs a:not([aria-current]):hover {
+    background: var(--color-bg-muted);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tabs a {
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+  }
+}
+
 .tabs a:focus-visible {
   outline: none;
   box-shadow: var(--shadow-focus-ring);
