@@ -7,8 +7,10 @@ export const boardLabel: Record<CommunityBoard, string> = { FREE: '자유', AI_D
 export type CommunityPostInput = { board: CommunityBoard; title: string; body: string; imageUrls?: string[]; confirm?: boolean }
 export type CommunityPostEdit = Omit<CommunityPostInput, 'board'>
 
+export const communityPostsKey = (board?: CommunityBoard) => ['community', 'posts', board ?? 'all'] as const
+
 export function useCommunityPosts(board?: CommunityBoard) {
-  return useCursorList<PostSummary>(['community', 'posts', board ?? 'all'], '/community/posts', true, { board })
+  return useCursorList<PostSummary>(communityPostsKey(board), '/community/posts', true, { board })
 }
 
 export function createCommunityPost(input: CommunityPostInput) {

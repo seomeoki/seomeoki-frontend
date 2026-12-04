@@ -38,6 +38,22 @@ def community_list(page, origin):
     card = main.get_by_role("article", name=titles["AI_DEV"][0])
     expect(card.get_by_text("AI 개발", exact=True)).to_be_visible()
     expect(main.get_by_role("link", name="글쓰기", exact=True)).to_have_attribute("href", "/community/write?board=ai-dev")
+    latest = "새 개발 글 " + uuid4().hex[:8]
+    saved = page.request.post(api, headers={"X-XSRF-TOKEN": unquote(csrf)}, data={
+        "board": "AI_DEV", "title": latest, "body": "목록을 본 뒤 쓴 글입니다.",
+    })
+    assert saved.status == 201, saved.status
+    with page.expect_response(lambda r: r.url.startswith(api + "?") and "board=" not in r.url and "cursor=" not in r.url) as first:
+        tabs.get_by_role("link", name="전체", exact=True).click()
+    assert first.value.status == 200
+    expect(main.get_by_role("article", name=latest)).to_be_visible()
+    development.click()
+    expect(main.get_by_role("article", name=latest)).to_be_visible()
+    with page.expect_response(lambda r: r.url.startswith(api + "?") and "board=AI_DEV" in r.url and "cursor=" not in r.url) as refreshed:
+        development.focus()
+        page.keyboard.press("Enter")
+    assert refreshed.value.status == 200
+    expect(development).to_be_focused()
     page.reload()
     expect(card).to_be_visible()
     expect(development).to_have_attribute("aria-current", "page")

@@ -1,18 +1,22 @@
-import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, type MouseEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PostList } from '../../features/post'
-import { useCommunityPosts } from '../../features/community/api'
+import { communityPostsKey, useCommunityPosts } from '../../features/community/api'
 import { boards, communityEnabled, selectedBoard, writeDestination } from '../../features/community/boards'
 import { WriteLink } from '../../features/community/WriteLink'
 import { buttonClass } from '../../shared/ui'
 import NotFoundPage from '../not-found/NotFoundPage'
 import styles from './CommunityPage.module.css'
 
+const tabs = [{ name: '전체', value: undefined, slug: undefined }, ...boards]
+
 export default function CommunityPage() {
   return communityEnabled() ? <CommunityList /> : <NotFoundPage />
 }
 
 function CommunityList() {
+  const client = useQueryClient()
   const [params, setParams] = useSearchParams()
   const rawBoard = params.get('board')
   const board = selectedBoard(rawBoard)
@@ -34,6 +38,12 @@ function CommunityList() {
     return { pathname: '/community', search: next.toString() }
   }
 
+  function refreshTab(event: MouseEvent<HTMLAnchorElement>, value: typeof tabs[number]['value']) {
+    if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      void client.resetQueries({ queryKey: communityPostsKey(value), exact: true })
+    }
+  }
+
   return (
     <section className={styles.page} data-wide>
       <title>AI 커뮤니티 | 써머키</title>
@@ -46,8 +56,10 @@ function CommunityList() {
           <WriteLink to={writeTo} className={buttonClass('primary')}>글쓰기</WriteLink>
         </header>
         <nav className={styles.tabs} aria-label="게시판">
-          <Link to={boardLocation()} aria-current={!board ? 'page' : undefined}>전체</Link>
-          {boards.map((item) => <Link key={item.slug} to={boardLocation(item.slug)} aria-current={board?.slug === item.slug ? 'page' : undefined}>{item.name}</Link>)}
+          {tabs.map((item) => (
+            <Link key={item.name} to={boardLocation(item.slug)} onClick={(event) => refreshTab(event, item.value)}
+              aria-current={board?.slug === item.slug ? 'page' : undefined}>{item.name}</Link>
+          ))}
         </nav>
         <PostList query={list} empty={
           <div className={styles.empty}>
