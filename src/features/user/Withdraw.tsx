@@ -125,7 +125,7 @@ export function Withdraw({ userId, onCancel }: { userId: number; onCancel: () =>
 
       <div className={styles.notice}>
         <History aria-hidden />
-        <p>위키에 고친 내용은 공개 라이선스에 따라 익명 기여로 남아요. 어느 방식을 골라도 지워지지 않아요.</p>
+        <p>두 선택 모두 댓글과 위키 편집 이력은 남을 수 있어요. 본문이나 첨부 이미지에 개인정보가 있다면 탈퇴 전에 확인해 주세요.</p>
       </div>
       <Checkbox label="위키 기여는 익명으로 남는다는 것을 확인했어요" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setError(undefined) }} />
       {error && <p className={styles.error} role="alert">{error}</p>}

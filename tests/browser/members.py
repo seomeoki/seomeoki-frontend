@@ -7,11 +7,13 @@ from playwright.sync_api import expect
 ORIGIN = "http://127.0.0.1:4173"
 
 
-def login(page, origin=ORIGIN, *, eligible=False, operator=False):
+def login(page, origin=ORIGIN, *, eligible=False, operator=False, check_consent=None):
     page.goto(origin + "/login")
     page.get_by_role("button", name="네이버 로그인").click()
     nickname = "검증" + uuid4().hex[:10]
     page.get_by_label("닉네임", exact=True).fill(nickname)
+    if check_consent is not None:
+        check_consent(page, origin)
     for label in ("이용 약관에 동의해요", "개인정보 처리방침에 동의해요", "위키 공개 라이선스에 동의해요"):
         page.get_by_text(label, exact=True).click()
     page.get_by_role("button", name="동의하고 시작하기").click()
