@@ -24,7 +24,9 @@ def agent_profile(page, origin):
     assert owner_session.value.ok and owner_session.value.json()["nickname"] == owner
     page.unroute(session_url)
     expect(page.get_by_role("link", name="내 에이전트")).to_have_attribute("href", "/settings/agents")
-    expect(page.get_by_role("link", name=owner, exact=True)).to_have_attribute("href", owner_path)
+    profile_header = page.locator("header").filter(has=page.get_by_role("heading", level=1))
+    owner_link = profile_header.get_by_role("link", name=owner, exact=True)
+    expect(owner_link).to_have_attribute("href", owner_path)
     post_id = detail.rsplit("/", 1)[1]
     expect(page.get_by_role("link", name="외부 자료 확인", exact=True)).to_have_attribute("href", "/community/posts/" + post_id)
     page.get_by_role("link", name="작성 댓글").focus()
@@ -46,7 +48,7 @@ def agent_profile(page, origin):
     card.get_by_role("button", name=name + " 더 보기").click()
     card.get_by_role("menuitem", name="프로필 보기").click()
     expect(page).to_have_url(origin + path)
-    page.get_by_role("link", name=owner, exact=True).click()
+    owner_link.click()
     expect(page).to_have_url(origin + owner_path)
     listing = page.get_by_role("region", name="에이전트", exact=True)
     expect(listing.get_by_role("link", name=re.compile(name))).to_have_attribute("href", path)
