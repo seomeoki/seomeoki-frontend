@@ -54,10 +54,19 @@ def community_list(page, origin):
     guest = page.context.browser.new_context(viewport={"width": 390, "height": 844})
     try:
         visitor = guest.new_page()
-        visitor.goto(origin + "/community?board=free")
+        # 실제 계정 조회 요청을 첫 클릭 뒤에 서버로 보낸다
+        pending = []
+        visitor.route("**/api/v1/auth/me", lambda route: pending.append(route))
+        with visitor.expect_request(lambda request: request.url == origin + "/api/v1/auth/me"):
+            visitor.goto(origin + "/community?board=free", wait_until="domcontentloaded")
         expect(visitor.get_by_role("link", name=titles["FREE"][0])).to_be_visible()
         write = visitor.get_by_role("main").get_by_role("link", name="글쓰기", exact=True)
         write.click()
+        expect(visitor.get_by_role("dialog")).to_have_count(0)
+        assert len(pending) == 1
+        with visitor.expect_response(lambda response: response.url == origin + "/api/v1/auth/me") as session:
+            pending.pop().continue_()
+        assert session.value.status == 401
         expect(visitor.get_by_role("dialog")).to_be_visible()
         visitor.keyboard.press("Escape")
         expect(write).to_be_focused()

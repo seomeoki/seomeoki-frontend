@@ -55,6 +55,55 @@ it('방문자가 첫 글 쓰기를 누르면 현재 게시판에서 로그인 �
   expect(router.state.location.pathname).toBe('/community')
 })
 
+function delayedSession() {
+  let respond!: (response: Response) => void
+  const response = new Promise<Response>((resolve) => { respond = resolve })
+  mockApi((url) => {
+    if (url.pathname.endsWith('/auth/me')) return response
+    if (url.pathname.endsWith('/community/posts')) return Response.json({ items: [], nextCursor: null })
+    if (url.pathname.endsWith('/topics')) return Response.json([])
+  })
+  return respond
+}
+
+it('계정 조회 전에 누른 글쓰기는 응답이 오면 한 번 누른 자리에서 로그인 창을 연다', async () => {
+  vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+  const respond = delayedSession()
+  const { router } = renderRoutes(routes, '/community?board=free')
+  const link = await within(await screen.findByRole('main')).findByRole('link', { name: '첫 글 쓰기' })
+  await userEvent.click(link)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  respond(unauthorized())
+  expect(await screen.findByRole('dialog')).toHaveTextContent('로그인')
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }))
+  expect(router.state.location.search).toBe('?board=free')
+  expect(link).toHaveFocus()
+})
+
+it('로그인한 회원이 계정 조회 전에 누르면 고른 게시판의 작성 화면으로 이동한다', async () => {
+  vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+  const respond = delayedSession()
+  const { router } = renderRoutes(routes, '/community?board=ai-dev')
+  const main = within(await screen.findByRole('main'))
+  await userEvent.click(await main.findByRole('link', { name: '첫 글 쓰기' }))
+  respond(Response.json({ id: 8, nickname: '테스트', status: 'ACTIVE', role: 'MEMBER', onboarded: true }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/community/write'))
+  expect(router.state.location.search).toBe('?board=ai-dev')
+})
+
+it('계정 조회 중 다른 게시판을 선택하면 이전 글쓰기 요청은 취소된다', async () => {
+  vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
+  const respond = delayedSession()
+  const { client } = renderRoutes(routes, '/community?board=free')
+  const main = within(await screen.findByRole('main'))
+  await userEvent.click(await main.findByRole('link', { name: '첫 글 쓰기' }))
+  await userEvent.click(main.getByRole('link', { name: 'AI 개발' }))
+  respond(unauthorized())
+  await waitFor(() => expect(client.getQueryData(['me'])).toBeNull())
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(main.getByRole('link', { name: 'AI 개발' })).toHaveAttribute('aria-current', 'page')
+})
+
 it('계정 제한 중에는 글쓰기를 중단하고 읽던 게시판에 머문다', async () => {
   vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
   setup('RESTRICTED')
