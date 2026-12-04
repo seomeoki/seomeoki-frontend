@@ -24,6 +24,7 @@ def check_consent_links(page, origin):
         finally:
             policy.close()
         expect(page.get_by_role("checkbox", name=label + "에 동의해요", exact=True)).not_to_be_checked()
-    with page.context.new_page() as notice:
+    with page.context.browser.new_context(locale="ko-KR") as visitor:
+        notice = visitor.new_page()
         notice.goto(origin + "/guide/notice")
         expect(notice.get_by_role("heading", name="찾을 수 없는 페이지예요")).to_be_visible()
