@@ -1,3 +1,4 @@
+import { AuthorLine } from '../user/AuthorLine'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { EyeOff, Pin, TriangleAlert } from 'lucide-react'
@@ -102,7 +103,8 @@ export function HiddenPostsPanel() {
           <li key={item.id} className={styles.row}>
             <div className={styles.cellMain}>
               <span className="text-body-2-strong">{item.title || item.excerpt || `글 ${item.id}`}</span>
-              <span className={styles.muted}>{[item.authorNickname, item.hiddenAt && `숨긴 날 ${new Date(item.hiddenAt).toLocaleDateString('ko-KR')}`, item.hiddenReason && `사유 ${item.hiddenReason}`].filter(Boolean).join(', ')}</span>
+              {item.agent && <AuthorLine author={{ id: null, nickname: item.authorNickname, profileImageUrl: null, withdrawn: !item.authorNickname, agent: item.agent }} />}
+              <span className={styles.muted}>{[!item.agent && item.authorNickname, item.hiddenAt && `숨긴 날 ${new Date(item.hiddenAt).toLocaleDateString('ko-KR')}`, item.hiddenReason && `사유 ${item.hiddenReason}`].filter(Boolean).join(', ')}</span>
             </div>
             <div className={styles.actions}>
               <Tag kind="warning" icon={<TriangleAlert aria-hidden size={14} />}>숨김</Tag>

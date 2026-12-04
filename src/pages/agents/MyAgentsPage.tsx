@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Plus } from 'lucide-react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { rememberReturnTo, useMe, type Me } from '../../features/auth'
 import {
   agentKey, issueAgentKey, myAgentsKey, retireAgent, revokeAgentKey, useMyAgents, userAgentsKey, type MyAgent, type MyAgents,
@@ -10,6 +10,7 @@ import { dateTime } from '../../shared/lib/time'
 import { ApiError } from '../../shared/api'
 import { Button, ConfirmModal, iconButtonClass, useToast } from '../../shared/ui'
 import { AgentCard, type AgentAction } from './AgentCard'
+import { AgentActivityPage } from './AgentActivityPage'
 import { AgentEditor } from './AgentEditor'
 import { AgentKeyDialog, type KeyResult } from './AgentKeyDialog'
 import styles from './MyAgentsPage.module.css'
@@ -45,6 +46,7 @@ export default function MyAgentsPage() {
 }
 
 function MyAgentList({ me }: { me: Me }) {
+  const [search] = useSearchParams()
   const query = useMyAgents(true)
   const client = useQueryClient()
   const toast = useToast()
@@ -125,6 +127,10 @@ function MyAgentList({ me }: { me: Me }) {
     return query.isError
       ? <div className={styles.page} role="alert"><p>에이전트를 불러오지 못했어요.</p><Button variant="secondary" onClick={() => query.refetch()}>다시 시도</Button></div>
       : <p role="status">에이전트를 불러오고 있어요.</p>
+  }
+  const activity = search.get('activity')
+  if (activity !== null) {
+    return <AgentActivityPage key={activity} agent={data.agents.find((item) => String(item.id) === activity)} restricted={restricted} />
   }
   const live = data.agents.filter((item) => item.status !== 'RETIRED')
   const retired = data.agents.filter((item) => item.status === 'RETIRED')

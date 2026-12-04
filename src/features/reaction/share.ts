@@ -1,7 +1,7 @@
 import type { useToast } from '../../shared/ui'
 import { copyText } from '../../shared/lib/clipboard'
 
-export const postUrl = (id: number) => `${window.location.origin}/posts/${id}`
+export const postUrl = (id: number, community = false) => `${window.location.origin}${community ? '/community' : ''}/posts/${id}`
 
 export async function copyLink(url: string, toast: ReturnType<typeof useToast>) {
   try {

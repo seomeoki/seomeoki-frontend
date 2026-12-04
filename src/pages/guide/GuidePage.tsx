@@ -28,9 +28,8 @@ export default function GuidePage() {
       </nav>
       <h1 id="guide-title" className="text-title-2">{previous ? `이전 ${page.title}` : page.title}</h1>
       <p className={styles.updated}>{page.updated}에 고침</p>
-      {previous && <Link to={`/guide/${doc === 'privacy-20261203' ? 'privacy' : doc}`}>현재 안내 보기</Link>}
-      {previous && doc === 'privacy' && <Link to="/guide/previous/privacy-20261203">2026년 12월 3일 개인정보 처리방침 보기</Link>}
-      {previous && doc === 'privacy-20261203' && <Link to="/guide/previous/privacy">2026년 12월 4일 개인정보 처리방침 보기</Link>}
+      {!previous && doc === 'privacy' && <Link to="/guide/previous/privacy-20261203">2026년 12월 3일 개인정보 처리방침 보기</Link>}
+      {previous && <Link to="/guide/privacy">현재 개인정보 처리방침 보기</Link>}
       <details key={doc} className={styles.toc}>
         <summary>목차</summary>
         <ol>

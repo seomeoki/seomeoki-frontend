@@ -11,17 +11,17 @@ on:
       frontend_sha:
         description: 검증할 프론트엔드 커밋 40자리
         required: true
+      backend_sha:
+        description: 검증할 백엔드 커밋 40자리
+        required: false
       scenario:
         description: 검증할 화면
         type: choice
-        options: [smoke, upload, stage, freshness, home, result-link]
+        options: [smoke, upload, stage, freshness, home, result-link, community, community_write, community_detail, authors, links, notifications, agents, activity, agent_profile, agent_moderation]
         required: true
 
 permissions:
   contents: read
-
-env:
-  BACKEND_SHA: 9dd56f0cd9503a62b353b8fc324cea4ac5d71cad
 
 concurrency:
   group: browser-${{ github.event.pull_request.number || github.run_id }}
@@ -32,16 +32,19 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
+      backend_sha: ${{ steps.select.outputs.backend_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - id: select
+        env:
+          DEFAULT_BACKEND_SHA: 750ee676f5a2d6283f9de12e553d46701d66e066
         run: python3 tests/browser/targets.py
       - uses: actions/checkout@v4
         with:
           repository: seomeoki/seomeoki-backend
-          ref: ${{ env.BACKEND_SHA }}
+          ref: ${{ steps.select.outputs.backend_sha }}
           path: backend
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -49,7 +52,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: 공통 백엔드 빌드
+        env:
+          BACKEND_SHA: ${{ steps.select.outputs.backend_sha }}
         working-directory: backend
         run: |
           test "$(git rev-parse HEAD)" = "$BACKEND_SHA"
@@ -65,6 +72,7 @@ jobs:
     needs: targets
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     name: Chrome ${{ matrix.scenario }} ${{ matrix.sha }}
     runs-on: ubuntu-latest
@@ -103,6 +111,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: 검증할 프론트엔드 빌드
+        env:
+          VITE_COMMUNITY_ENABLED: ${{ matrix.community && 'true' || 'false' }}
         working-directory: frontend
         run: |
           npm ci
@@ -113,7 +123,7 @@ jobs:
           "$RUNNER_TEMP/browser/bin/pip" install playwright==1.60.0
           google-chrome --version
       - name: 임시 이미지 저장소 준비
-        if: matrix.scenario == 'upload'
+        if: contains(fromJSON('["upload", "community_write", "agents"]'), matrix.scenario)
         env:
           AWS_ACCESS_KEY_ID: local
           AWS_SECRET_ACCESS_KEY: local
@@ -125,6 +135,8 @@ jobs:
       - name: 격리 서버에서 화면 검증
         env:
           TARGET_SHA: ${{ matrix.sha }}
+          BACKEND_SHA: ${{ needs.targets.outputs.backend_sha }}
           SCENARIO: ${{ matrix.scenario }}
+          APP_COMMUNITY_ENABLED: ${{ matrix.community && 'true' || 'false' }}
         run: |
           bash harness/tests/browser/start.sh

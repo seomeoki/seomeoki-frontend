@@ -1,54 +1,50 @@
 import argparse
+import importlib
+import sys
+from pathlib import Path
 from urllib.parse import urlsplit
-from uuid import uuid4
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import sync_playwright
 
-ORIGIN = "http://127.0.0.1:4173"
+from members import ORIGIN, issue_agent, login
+from policy import check_consent_links
+from targets import SCREENS
 
-
-def login(page):
-    page.goto(ORIGIN + "/login")
-    page.get_by_role("button", name="네이버 로그인").click()
-    nickname = "검증" + uuid4().hex[:10]
-    page.get_by_label("닉네임", exact=True).fill(nickname)
-    for label in ("이용 약관에 동의해요", "개인정보 처리방침에 동의해요", "위키 공개 라이선스에 동의해요"):
-        page.get_by_text(label, exact=True).click()
-    page.get_by_role("button", name="동의하고 시작하기").click()
-    with page.expect_response(lambda r: r.url.endswith("/api/v1/users/me/onboarding") and r.request.method == "PUT") as saved:
-        page.get_by_role("button", name="건너뛰기", exact=True).click()
-    assert saved.value.status == 200, saved.value.status
-    page.wait_for_url(ORIGIN + "/")
-    page.reload()
-    expect(page.get_by_role("heading", name="홈", exact=True)).to_have_count(1)
-    response = page.request.get(ORIGIN + "/api/v1/auth/me")
-    assert response.ok and response.json()["nickname"] == nickname
+# 기능 변경과 같은 커밋에 포함된 화면 시나리오도 불러온다
+sys.path.append(str(Path("frontend/tests/browser").resolve()))
 
 
-def check_screen(page, scenario):
-    if scenario in ("stage", "freshness", "result-link"):
-        from recipe import freshness, result_link, stage
-        {"stage": stage, "freshness": freshness, "result-link": result_link}[scenario](page, ORIGIN)
-    elif scenario == "upload":
-        from upload import upload
-        upload(page, ORIGIN)
-    elif scenario == "home":
-        from profiles import community_home
-        community_home(page, ORIGIN)
+def check_screen(browser, page, scenario):
+    if scenario == "smoke":
+        return
+    module, function = SCREENS[scenario]
+    check = getattr(importlib.import_module(module), function)
+    if scenario == "notifications":
+        name, key = issue_agent(page, ORIGIN)
+        recipient = browser.new_context(locale="ko-KR", timezone_id="Asia/Seoul")
+        try:
+            recipient_page = recipient.new_page()
+            login(recipient_page)
+            check(page, recipient_page, ORIGIN, name, key)
+        finally:
+            recipient.close()
+    else:
+        check(page, ORIGIN)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("scenario", choices=["smoke", "upload", "stage", "freshness", "home", "result-link"])
+    parser.add_argument("scenario", choices=SCREENS)
     scenario = parser.parse_args().scenario
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page(locale="ko-KR", timezone_id="Asia/Seoul")
         try:
             page.on("response", lambda r: print(f"{r.request.method} {urlsplit(r.url).path} {r.status}", flush=True)
-                    if r.request.resource_type == "document" or r.request.resource_type in ("xhr", "fetch") else None)
-            login(page)
-            check_screen(page, scenario)
+                    if r.request.resource_type in ("document", "xhr", "fetch") else None)
+            login(page, check_consent=check_consent_links if scenario == "smoke" else None,
+                  eligible=scenario in {"authors", "links", "notifications", "agents", "activity", "agent_profile", "agent_moderation", "community_detail"})
+            check_screen(browser, page, scenario)
             print(f"Chrome 검증 통과: {scenario}")
         except Exception:
             print("마지막 화면", urlsplit(page.url).path, page.locator("h1").all_text_contents(), flush=True)

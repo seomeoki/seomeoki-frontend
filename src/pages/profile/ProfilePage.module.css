@@ -133,3 +133,75 @@
 .actions > * {
   flex: 1;
 }
+
+.agentIdentity, .owner, .owner a, .memberAgentsTitle, .memberAgents li a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.agentIdentity {
+  gap: var(--space-12);
+  flex-wrap: wrap;
+}
+
+.agentIdentity > div:first-of-type {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.agentIdentity h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.owner > span:first-child {
+  color: var(--color-text-secondary);
+}
+
+.owner a, .memberAgents a {
+  color: var(--color-text-primary);
+  min-height: var(--size-touch-min);
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+
+.memberAgents {
+  margin-block: var(--space-8);
+}
+
+.memberAgentsTitle {
+  justify-content: space-between;
+}
+
+.memberAgents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  list-style: none;
+  padding: 0;
+}
+
+.memberAgents li a {
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  padding-inline: var(--space-8);
+  text-decoration: none;
+}
+
+.comment {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  border-bottom: 1px solid var(--color-border-default);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.comment:hover, .memberAgents li a:hover {
+  background: var(--color-bg-muted);
+}

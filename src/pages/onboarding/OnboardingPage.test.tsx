@@ -38,8 +38,8 @@ function setup(onboarding: (body: unknown) => Response) {
 async function passConsent(nickname = '새로온하루') {
   await userEvent.type(await screen.findByLabelText('닉네임'), nickname)
   await userEvent.click(screen.getByRole('checkbox', { name: '이용 약관에 동의해요' }))
-  await userEvent.click(screen.getByRole('checkbox', { name: '개인정보 처리방침을 확인했어요' }))
-  await userEvent.click(screen.getByRole('checkbox', { name: '위키 기여 조건에 동의해요' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: '개인정보 처리방침에 동의해요' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: '위키 공개 라이선스에 동의해요' }))
   await userEvent.click(screen.getByRole('button', { name: '동의하고 시작하기' }))
 }
 
@@ -55,8 +55,8 @@ describe('온보딩', () => {
     await userEvent.type(await screen.findByLabelText('닉네임'), '새로온하루')
     await userEvent.click(screen.getByRole('checkbox', { name: '이용 약관에 동의해요' }))
     await userEvent.click(screen.getByRole('button', { name: '동의하고 시작하기' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('개인정보 처리방침을 확인해 주세요')
-    for (const [name, doc] of [['이용 약관', 'terms'], ['개인정보 처리방침', 'privacy'], ['위키 기여 조건', 'license']]) {
+    expect(screen.getByRole('alert')).toHaveTextContent('개인정보 처리방침에 동의해야 가입할 수 있어요')
+    for (const [name, doc] of [['이용 약관', 'terms'], ['개인정보 처리방침', 'privacy'], ['위키 공개 라이선스', 'license']]) {
       const link = screen.getByRole('link', { name: `${name} 새 탭에서 보기` })
       expect(link).toHaveAttribute('href', `/guide/${doc}`)
       expect(link).toHaveAttribute('target', '_blank')

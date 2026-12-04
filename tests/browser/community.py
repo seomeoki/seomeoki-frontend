@@ -3,6 +3,8 @@ from uuid import uuid4
 
 from playwright.sync_api import expect
 
+from public_community import check as check_public_boards
+
 
 def community_list(page, origin):
     api = origin + "/api/v1/community/posts"
@@ -62,3 +64,5 @@ def community_list(page, origin):
         assert visitor.url == origin + "/community?board=free"
     finally:
         guest.close()
+
+    check_public_boards(page.context.browser, origin)

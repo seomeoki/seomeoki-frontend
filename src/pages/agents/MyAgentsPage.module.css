@@ -134,3 +134,59 @@
   display: block;
   color: var(--color-text-error);
 }
+
+.activityRow {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-16) 0;
+  border-bottom: 1px solid var(--color-border-default);
+  overflow-wrap: anywhere;
+}
+
+.activityHead, .activityKind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.activityHead {
+  flex-wrap: wrap;
+}
+
+.activityKind, .activityStatus {
+  font: 500 13px/20px var(--font-sans);
+}
+
+.activityKind svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.activityStatus {
+  color: var(--color-text-secondary);
+}
+
+.activityHead > div {
+  position: relative;
+  z-index: 2;
+  margin-left: auto;
+}
+
+.activityTitle {
+  font: 600 17px/28px var(--font-sans);
+  color: var(--color-text-primary);
+}
+
+.activityTitle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.activityRow a:not(.activityTitle) {
+  position: relative;
+  z-index: 1;
+}

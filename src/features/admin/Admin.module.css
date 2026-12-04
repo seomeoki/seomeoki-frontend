@@ -222,3 +222,44 @@
 .tableWrap .table {
   min-width: 560px;
 }
+
+.agentFilter,
+.agentIdentity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.agentFilter select {
+  min-height: var(--size-touch-min);
+  padding: 0 var(--space-12);
+  background: var(--color-bg-canvas);
+  color: inherit;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
+.agentTableWrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.agentTable {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 14px/22px var(--font-sans);
+}
+
+.agentTable th,
+.agentTable td {
+  text-align: left;
+  vertical-align: middle;
+  padding: var(--space-8);
+  border-bottom: 1px solid var(--color-border-default);
+  overflow-wrap: anywhere;
+}
+
+.agentTable th {
+  font-weight: 600;
+}
