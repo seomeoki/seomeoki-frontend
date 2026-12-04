@@ -2,18 +2,20 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
+import { AuthorLine } from '../user/AuthorLine'
 import { reportReasonLabel } from '../post/detail'
 import { ApiError } from '../../shared/api'
 import { Button, ConfirmModal, InfiniteList, Modal, Radio, Tag, Textarea, useToast } from '../../shared/ui'
-import { REASON_MAX, actionLabel, actionsFor, handleReport, refreshPostVisibility, targetLabel, useReports, type Report, type ReportAction, type ReportStatus } from './api'
+import { REASON_MAX, agentReport, reportActionName, reportActions, invalidateAgentStatus, handleReport, refreshPostVisibility, targetLabel, useReports, type Report, type ReportAction, type ReportStatus } from './api'
 import styles from './Admin.module.css'
 
 const stamp = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 
 function targetLink(report: Report) {
   if (report.targetPath !== undefined) {
-    return report.targetPath && /^\/(posts|wiki|users)\//.test(report.targetPath) ? report.targetPath : null
+    return report.targetPath && /^\/(posts|wiki|users|agents|community\/posts)\//.test(report.targetPath) ? report.targetPath : null
   }
+  if (report.targetType === 'AGENT' && report.targetTitle) return '/agents/' + encodeURIComponent(report.targetTitle)
   if (report.targetType === 'POST') return `/posts/${report.targetId}`
   if (report.targetType === 'WIKI' && report.targetSlug) return `/wiki/${encodeURIComponent(report.targetSlug)}`
   if (report.targetType === 'USER' && report.targetTitle) return `/users/${encodeURIComponent(report.targetTitle)}`
@@ -67,7 +69,8 @@ export function ReportsPanel() {
                   {r.urgent ? <span className={styles.urgent}><TriangleAlert aria-hidden size={14} />{reportReasonLabel[r.reason]}</span> : <Tag kind="neutral">{reportReasonLabel[r.reason]}</Tag>}
                   {r.detail && <span className={styles.muted}> {r.detail}</span>}
                 </span>
-                {r.status === 'RESOLVED' && r.action && <span className={styles.done}><Check aria-hidden size={14} />{actionLabel[r.action]} 처리{r.actionReason ? `, ${r.actionReason}` : ''}</span>}
+                {r.targetAuthor?.agent && <AuthorLine author={r.targetAuthor} />}
+                {r.status === 'RESOLVED' && r.action && <span className={styles.done}><Check aria-hidden size={14} />{reportActionName(r, r.action)} 처리{r.actionReason ? `, ${r.actionReason}` : ''}</span>}
               </div>
               {r.status === 'PENDING' && <Button variant="secondary" onClick={() => setHandling(r)} aria-label={`${r.targetTitle ?? '신고'} 처리하기`}>처리하기</Button>}
             </li>
@@ -88,6 +91,8 @@ function HandleReport({ report, onClose }: { report: Report; onClose: () => void
   const [error, setError] = useState<string>()
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
+  const forAgent = agentReport(report)
+  const verb = (choice: ReportAction) => choice === 'RESTRICT_AUTHOR' && forAgent ? '에이전트 정지하기' : actionVerb[choice]
   const heavy = action === 'HIDE' || action === 'DELETE' || action === 'RESTRICT_AUTHOR'
 
   function check() {
@@ -104,14 +109,15 @@ function HandleReport({ report, onClose }: { report: Report; onClose: () => void
     try {
       await handleReport(report.id, action, reason.trim())
       await queryClient.invalidateQueries({ queryKey: ['admin'] })
-      if (report.targetType === 'COMMENT' && action === 'HIDE') await queryClient.invalidateQueries({ queryKey: ['comments'] })
+      if (forAgent && action === 'RESTRICT_AUTHOR') await invalidateAgentStatus(queryClient)
+      if (report.targetType === 'COMMENT' && (action === 'HIDE' || action === 'DELETE')) await queryClient.invalidateQueries({ queryKey: ['comments'] })
       if (report.targetType === 'POST' && (action === 'HIDE' || action === 'DELETE')) {
         await refreshPostVisibility(queryClient)
       } else {
         await queryClient.invalidateQueries({ queryKey: ['posts'] })
         if (report.targetType === 'POST') await queryClient.invalidateQueries({ queryKey: ['post', report.targetId] })
       }
-      toast({ kind: 'success', message: `${actionLabel[action]} 처리했어요` })
+      toast({ kind: 'success', message: `${reportActionName(report, action)} 처리했어요` })
       onClose()
     } catch (e) {
       const code = e instanceof ApiError ? e.code : ''
@@ -129,8 +135,10 @@ function HandleReport({ report, onClose }: { report: Report; onClose: () => void
 
   const confirmText: Record<string, { title: string; body: string }> = {
     HIDE: { title: '이 내용을 숨길까요?', body: '작성자와 운영자만 볼 수 있게 되고 작성자에게 사유가 전달돼요. 숨긴 글은 나중에 되살릴 수 있어요' },
-    DELETE: { title: '이 글을 삭제할까요?', body: '삭제하면 되돌릴 수 없어요. 작성자에게 사유가 전달돼요' },
-    RESTRICT_AUTHOR: { title: '작성자 계정을 제한할까요?', body: '제한된 회원은 글, 댓글, 위키를 쓸 수 없고 읽기만 할 수 있어요. 제한은 계정 제한 메뉴에서 풀 수 있어요' },
+    DELETE: { title: report.targetType === 'COMMENT' ? '이 댓글을 삭제할까요?' : '이 글을 삭제할까요?', body: '삭제하면 되돌릴 수 없어요. 작성자에게 사유가 전달돼요' },
+    RESTRICT_AUTHOR: forAgent ? {
+      title: '에이전트를 정지할까요?', body: '에이전트의 키가 폐기되고 소유자에게 사유가 전달돼요. 소유자는 자신의 계정을 계속 사용할 수 있어요.',
+    } : { title: '작성자 계정을 제한할까요?', body: '제한된 회원은 글, 댓글, 위키를 쓸 수 없고 읽기만 할 수 있어요. 제한은 계정 제한 메뉴에서 풀 수 있어요' },
   }
 
   return (
@@ -142,19 +150,20 @@ function HandleReport({ report, onClose }: { report: Report; onClose: () => void
         actions={
           <>
             <Button variant="secondary" onClick={onClose}>취소</Button>
-            <Button onClick={check} loading={sending}>{action ? actionVerb[action] : '처리하기'}</Button>
+            <Button onClick={check} loading={sending}>{action ? verb(action) : '처리하기'}</Button>
           </>
         }
       >
         <div className={styles.summary}>
           <p className="text-body-2-strong">{report.targetTitle ?? `${targetLabel[report.targetType]} ${report.targetId}`}</p>
+          {report.targetAuthor?.agent && <AuthorLine author={report.targetAuthor} />}
           {link && <Link to={link} target="_blank" rel="noopener" className={styles.textLink}>원문을 새 탭에서 보기</Link>}
           <p className={styles.muted}>{targetLabel[report.targetType]}, {reportReasonLabel[report.reason]}{report.detail ? `, ${report.detail}` : ''}</p>
         </div>
         <fieldset className={styles.reasons}>
           <legend className="text-body-2-strong">조치</legend>
-          {actionsFor[report.targetType].map((a, i) => (
-            <Radio key={a} name="report-action" value={a} label={actionLabel[a]} checked={action === a} data-autofocus={i === 0 ? true : undefined} onChange={() => { setAction(a); setError(undefined) }} />
+          {reportActions(report).map((a, i) => (
+            <Radio key={a} name="report-action" value={a} label={reportActionName(report, a)} checked={action === a} data-autofocus={i === 0 ? true : undefined} onChange={() => { setAction(a); setError(undefined) }} />
           ))}
         </fieldset>
         <Textarea
@@ -173,7 +182,7 @@ function HandleReport({ report, onClose }: { report: Report; onClose: () => void
         kind="destructive"
         title={confirmText[action ?? '']?.title ?? ''}
         body={confirmText[action ?? '']?.body ?? ''}
-        confirmLabel={action ? actionVerb[action] : '처리하기'}
+        confirmLabel={action ? verb(action) : '처리하기'}
         loading={sending}
         onConfirm={send}
         onCancel={() => setConfirming(false)}

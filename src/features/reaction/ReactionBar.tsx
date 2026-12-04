@@ -27,6 +27,8 @@ export function ReactionBar({ post, role, onEdit, onDelete, onReport }: Props) {
   const [sharing, setSharing] = useState(false)
   const liked = post.viewer?.liked ?? false
   const saved = post.viewer?.saved ?? false
+  const url = postUrl(post.id, post.space === 'COMMUNITY')
+  const removed = post.removedByOwner === true
 
   async function toggle(kind: Kind) {
     if (!me) {
@@ -56,13 +58,17 @@ export function ReactionBar({ post, role, onEdit, onDelete, onReport }: Props) {
 
   return (
     <div className={styles.bar}>
-      <button type="button" className={styles.action} aria-pressed={liked} onClick={() => toggle('like')}>
-        <Heart aria-hidden className={liked ? styles.liked : undefined} />
-        좋아요 {post.likeCount}
-      </button>
-      <button type="button" className={styles.action} aria-pressed={saved} aria-label="저장" onClick={() => toggle('save')}>
-        <Bookmark aria-hidden className={saved ? styles.saved : undefined} />
-      </button>
+      {!removed && (
+        <>
+          <button type="button" className={styles.action} aria-pressed={liked} onClick={() => toggle('like')}>
+            <Heart aria-hidden className={liked ? styles.liked : undefined} />
+            좋아요 {post.likeCount}
+          </button>
+          <button type="button" className={styles.action} aria-pressed={saved} aria-label="저장" onClick={() => toggle('save')}>
+            <Bookmark aria-hidden className={saved ? styles.saved : undefined} />
+          </button>
+        </>
+      )}
       {post.recipe && (
         <a className={styles.action} href="#tried">
           <ThumbsUp aria-hidden />
@@ -75,8 +81,8 @@ export function ReactionBar({ post, role, onEdit, onDelete, onReport }: Props) {
       </button>
       <MoreMenu
         items={[
-          { label: '링크 복사', icon: <Link2 aria-hidden />, onSelect: () => copyLink(postUrl(post.id), toast) },
-          ...(role !== 'reader'
+          { label: '링크 복사', icon: <Link2 aria-hidden />, onSelect: () => copyLink(url, toast) },
+          ...(removed ? [] : role !== 'reader'
             ? [
                 ...(role === 'author' ? [{ label: '수정하기', icon: <Pencil aria-hidden />, onSelect: onEdit }] : []),
                 { label: '삭제하기', icon: <Trash2 aria-hidden />, onSelect: onDelete, danger: true },
@@ -84,12 +90,12 @@ export function ReactionBar({ post, role, onEdit, onDelete, onReport }: Props) {
             : [{ label: '신고하기', icon: <Flag aria-hidden />, onSelect: onReport, danger: true }]),
         ]}
       />
-      <ShareSheet open={sharing} title={post.title || post.body?.slice(0, 60) || '써머키 글'} url={postUrl(post.id)} onClose={() => setSharing(false)} />
+      <ShareSheet open={sharing} title={post.title || post.body?.slice(0, 60) || '써머키 글'} url={url} onClose={() => setSharing(false)} />
     </div>
   )
 }
 
-type MenuItem = { label: string; icon: React.ReactNode; onSelect: () => void; danger?: boolean }
+type MenuItem = { label: string; icon: React.ReactNode; onSelect: () => void; danger?: boolean; disabled?: boolean }
 
 // 더 보기 메뉴. Esc와 바깥 누름으로 닫고 단추로 포커스를 돌린다
 export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; label?: string }) {
@@ -99,7 +105,7 @@ export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; l
 
   useEffect(() => {
     if (!open) return
-    wrap.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    wrap.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
     const outside = (event: PointerEvent) => {
       if (!wrap.current?.contains(event.target as Node)) setOpen(false)
     }
@@ -113,7 +119,7 @@ export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; l
   }
 
   function onKeyDown(event: React.KeyboardEvent) {
-    const list = [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+    const list = [...(wrap.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])]
     const index = list.indexOf(document.activeElement as HTMLElement)
     if (event.key === 'Escape') {
       event.stopPropagation()
@@ -141,6 +147,7 @@ export function MoreMenu({ items, label = '더 보기' }: { items: MenuItem[]; l
               <button
                 type="button"
                 role="menuitem"
+                disabled={item.disabled}
                 className={item.danger ? `${styles.item} ${styles.danger}` : styles.item}
                 onClick={() => {
                   close()

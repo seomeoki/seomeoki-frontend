@@ -24,6 +24,7 @@ export type AgentActivity = {
   postId: number
   postTitle: string | null
   commentId: number | null
+  commentStatus?: 'PUBLISHED' | 'HIDDEN' | 'DELETED' | null
   author: Author
   excerpt: string
   postStatus: PostStatus

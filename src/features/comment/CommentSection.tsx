@@ -3,10 +3,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Check, CircleCheck, Flag, Pencil, Trash2, TriangleAlert } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { ApiError } from '../../shared/api'
+import { Markdown } from '../../shared/markdown/Markdown'
 import { timeAgo } from '../../shared/lib/time'
 import { Avatar, Button, ConfirmModal, useToast } from '../../shared/ui'
 import { useLoginPrompt, useMe } from '../auth'
-import { postKey } from '../post/detail'
+import { postKey, type PostDetail } from '../post/detail'
 import type { Author } from '../post/types'
 import { AuthorNames } from '../user/AuthorLine'
 import { authorRole, authorView } from '../user/author'
@@ -26,12 +27,13 @@ type Props = {
   // 상세 화면이 보여 준 작성자. 멘션 후보에 넣는다
   postAuthor?: Author
   placeholder?: string
+  blockNewComments?: 'removed' | 'restricted'
 }
 
 const flatten = (list: Comment[]): Comment[] => list.flatMap((c) => [c, ...c.replies])
 
 // 글 상세와 위키 문서의 댓글. 질문이면 답변으로 부르고 채택된 답변을 맨 위에 둔다
-export function CommentSection({ postId, postAuthorId, question, acceptedCommentId, postAuthor, placeholder }: Props) {
+export function CommentSection({ postId, postAuthorId, question, acceptedCommentId, postAuthor, placeholder, blockNewComments }: Props) {
   const comments = useComments(postId)
   const { data: me } = useMe()
   const requestLogin = useLoginPrompt()
@@ -68,6 +70,20 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
       queryClient.invalidateQueries({ queryKey: commentsKey(postId) }),
       typeof postId === 'number' && queryClient.invalidateQueries({ queryKey: postKey(postId) }),
     ])
+  }
+
+  async function add(body: string, parentId: number | null, confirm?: boolean) {
+    try {
+      await createComment(postId, body, parentId, confirm)
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== 'POST_REMOVED_BY_OWNER') throw error
+      if (typeof postId === 'number') {
+        queryClient.setQueryData<PostDetail>(postKey(postId), (post) =>
+          post && { ...post, removedByOwner: true, title: null, body: null, imageUrls: [] })
+      }
+      toast({ kind: 'error', message: '소유자가 지운 글에는 새 댓글을 쓸 수 없어요' })
+    }
+    await refresh()
   }
 
   async function remove() {
@@ -146,12 +162,14 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
                 toast({ kind: 'success', message: `${noun}을 고쳤어요` })
               }}
             />
+          ) : author?.agent ? (
+            <Markdown confirmLinks renderCommentText={renderBody}>{comment.body ?? ''}</Markdown>
           ) : (
             <p className={styles.body}>{renderBody(comment.body ?? '')}</p>
           )}
           {editing !== comment.id && (
             <div className={styles.actions}>
-              {!reply && (
+              {!reply && !blockNewComments && (
                 <button type="button" className={styles.textButton} onClick={() => (me ? setReplyTo(comment) : requestLogin('답글을 달려면 로그인해 주세요'))}>
                   답글 달기
                 </button>
@@ -192,7 +210,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
             ))}
           </ul>
         )}
-        {replyTo?.id === comment.id && me && (
+        {!blockNewComments && replyTo?.id === comment.id && me && (
           <div className={styles.replies}>
             <CommentForm
               me={me}
@@ -203,9 +221,8 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
               autoFocus
               onCancel={() => setReplyTo(null)}
               onSubmit={async (body, confirm) => {
-                await createComment(postId, body, comment.id, confirm)
+                await add(body, comment.id, confirm)
                 setReplyTo(null)
-                await refresh()
               }}
             />
           </div>
@@ -235,21 +252,20 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
           <Button variant="secondary" onClick={() => comments.refetch()}>다시 시도</Button>
         </div>
       ) : threads.length === 0 ? (
-        <p className={styles.empty}>아직 {noun}이 없어요. 첫 {noun}을 남겨 주세요</p>
+        <p className={styles.empty}>아직 {noun}이 없어요{blockNewComments ? '' : `. 첫 ${noun}을 남겨 주세요`}</p>
       ) : others.length > 0 ? (
         <ul className={styles.list}>{others.map(renderThread)}</ul>
       ) : null}
 
-      {me?.nickname ? (
+      {blockNewComments ? (
+        <p className={styles.status}>{blockNewComments === 'removed' ? '소유자가 지운 글은 새 댓글을 받지 않아요' : '계정이 제한되어 댓글을 쓸 수 없어요'}</p>
+      ) : me?.nickname ? (
         <CommentForm
           me={me}
           submitLabel="등록"
           placeholder={placeholder ?? `${noun}을 남겨 주세요`}
           participants={participants}
-          onSubmit={async (body, confirm) => {
-            await createComment(postId, body, null, confirm)
-            await refresh()
-          }}
+          onSubmit={(body, confirm) => add(body, null, confirm)}
         />
       ) : (
         <button type="button" className={styles.loginPrompt} onClick={() => requestLogin(`${noun}을 남기려면 로그인해 주세요`)}>

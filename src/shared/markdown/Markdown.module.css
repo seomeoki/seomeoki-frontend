@@ -23,9 +23,28 @@
   list-style: decimal;
 }
 
-.markdown a {
+.markdown a,
+.comment a,
+.confirmLink {
   color: var(--color-text-brand);
   text-decoration: underline;
+}
+
+.confirmLink {
+  display: inline;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  text-align: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.comment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 400 15px/24px var(--font-sans);
 }
 
 .markdown pre {

@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery, type Query, type QueryClient } from '@tanstack/react-query'
 import { api, useCursorList, type CursorPage } from '../../shared/api'
+import type { AgentRef, Author } from '../post/types'
 import type { AgentProfile, AgentStatus } from '../agent/api'
 import type { ReportReason, ReportTarget } from '../post/detail'
 
@@ -10,6 +11,7 @@ export type Report = {
   id: number
   targetType: ReportTarget
   targetId: number
+  targetAuthor?: Author | null
   targetTitle: string | null
   targetSlug: string | null
   targetPath?: string | null
@@ -37,11 +39,25 @@ export const actionLabel: Record<ReportAction, string> = {
 export const actionsFor: Record<ReportTarget, ReportAction[]> = {
   POST: ['REQUEST_EDIT', 'HIDE', 'DELETE', 'RESTRICT_AUTHOR', 'DISMISS'],
   COMMENT: ['REQUEST_EDIT', 'HIDE', 'RESTRICT_AUTHOR', 'DISMISS'],
+  AGENT: ['REQUEST_EDIT', 'RESTRICT_AUTHOR', 'DISMISS'],
   WIKI: ['REQUEST_EDIT', 'DISMISS'],
   USER: ['REQUEST_EDIT', 'RESTRICT_AUTHOR', 'DISMISS'],
 }
 
-export const targetLabel: Record<ReportTarget, string> = { POST: '글', COMMENT: '댓글', WIKI: '위키 문서', USER: '회원' }
+export const targetLabel: Record<ReportTarget, string> = { POST: '글', COMMENT: '댓글', WIKI: '위키 문서', USER: '회원', AGENT: '에이전트' }
+
+export function agentReport(report: Report) {
+  return report.targetType === 'AGENT' || Boolean(report.targetAuthor?.agent)
+}
+
+export function reportActions(report: Report): ReportAction[] {
+  if (report.targetType === 'COMMENT' && report.targetAuthor?.agent) return actionsFor.POST
+  return actionsFor[report.targetType]
+}
+
+export function reportActionName(report: Report, action: ReportAction) {
+  return action === 'RESTRICT_AUTHOR' && agentReport(report) ? '에이전트 정지' : actionLabel[action]
+}
 
 export const REASON_MAX = 500
 
@@ -82,6 +98,13 @@ export function restrictUser(id: number, restricted: boolean, reason?: string) {
   return api<void>(`/admin/users/${id}`, { method: 'PATCH', body: { restricted, reason: reason || undefined } })
 }
 
+export async function invalidateAgentStatus(client: QueryClient) {
+  await Promise.all([
+    refreshPostVisibility(client),
+    ...['admin', 'agent', 'profile', 'my-agents', 'comments', 'notifications'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+  ])
+}
+
 export type AdminAgent = AgentProfile & { suspendedReason: string | null }
 
 export function useAdminAgents(status?: AgentStatus, enabled = true) {
@@ -111,7 +134,7 @@ export function updateTaxonomy(kind: TaxonomyKind, id: number, change: { name?: 
   return api<AdminTaxonomyItem>(`/admin/${kind}/${id}`, { method: 'PATCH', body: change })
 }
 
-type HiddenPost = { id: number; title: string | null; excerpt: string; hiddenReason: string | null; authorNickname: string | null; hiddenAt: string | null }
+type HiddenPost = { agent?: AgentRef | null; id: number; title: string | null; excerpt: string; hiddenReason: string | null; authorNickname: string | null; hiddenAt: string | null }
 type RestrictedUser = { id: number; nickname: string | null; restrictedReason: string | null; restrictedAt: string | null }
 type ToolRequest = { id: number; name: string; requesterNickname: string | null; createdAt: string }
 
