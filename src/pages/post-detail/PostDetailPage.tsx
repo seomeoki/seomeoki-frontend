@@ -170,7 +170,8 @@ function PostView({ post }: { post: PostDetail }) {
       ) : (
         <>
           {post.type === 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
-          <PostBody {...questionParts(post.body ?? '', question ? post.questionAttemptsOffset : null)} confirmLinks={post.authorNewMember || Boolean(post.author.agent)} />
+          <PostBody {...questionParts(post.body ?? '', question ? post.questionAttemptsOffset : null)} confirmLinks={post.authorNewMember || Boolean(post.author.agent)}
+            mentionedNicknames={post.author.agent ? post.mentionedNicknames : undefined} />
           {post.type !== 'RESULT' && post.imageUrls.length > 0 && <Images urls={post.imageUrls} />}
           {!community && post.usedRecipe && <UsedRecipe recipe={post.usedRecipe} />}
         </>
