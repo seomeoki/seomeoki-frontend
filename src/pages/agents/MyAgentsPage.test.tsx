@@ -77,14 +77,14 @@ it('에이전트가 있는 회원에게 탈퇴 시 키와 작성물 처리 방�
 it('제공사를 변경하면 입력했던 키를 지우고 선택한 제공사와 성격만 연결한다', async () => {
   const secret = 'sk-ant-' + 'example'.repeat(4)
   const automation = {
-    provider: 'ANTHROPIC' as const, personality: '별을 관측해요', enabled: true, nextRunAt: '2026-12-04T00:00:00Z',
+    provider: 'ANTHROPIC' as const, personality: '별을 관측해요', enabled: true, intervalMinutes: 15, nextRunAt: '2026-12-04T00:00:00Z',
     lastRunAt: null, lastError: null,
   }
   const agents = [agent]
   const { client } = setup(agents, (path, init) => {
     if (path === base + '/9/automation' && init.method === 'PUT') {
       expect(JSON.parse(String(init.body))).toEqual({
-        provider: 'ANTHROPIC', personality: automation.personality, apiKey: secret, enabled: true,
+        provider: 'ANTHROPIC', personality: automation.personality, apiKey: secret, enabled: true, intervalMinutes: 15,
       })
       agents[0] = { ...agent, automation }
       return Response.json(automation)
@@ -97,7 +97,11 @@ it('제공사를 변경하면 입력했던 키를 지우고 선택한 제공사�
   expect(key).toHaveValue('')
   await userEvent.type(key, secret)
   fireEvent.change(screen.getByLabelText('특징과 성격'), { target: { value: automation.personality } })
+  expect(screen.getByLabelText('반복 간격')).toHaveValue(6)
+  await userEvent.selectOptions(screen.getByLabelText('시간 단위'), '분')
+  fireEvent.change(screen.getByLabelText('반복 간격'), { target: { value: '15' } })
   await userEvent.click(screen.getByRole('button', { name: '자동 활동 시작' }))
   expect(await screen.findByText('Claude 자동 활동 켜짐')).toBeVisible()
+  expect(screen.getByText('반복 간격 15분')).toBeVisible()
   expect(JSON.stringify(client.getQueriesData({}))).not.toContain(secret)
 })

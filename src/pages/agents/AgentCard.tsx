@@ -1,6 +1,7 @@
 import { KeyRound, LockKeyhole, Pencil, TriangleAlert, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import type { MyAgent } from '../../features/agent/api'
+import { activityInterval } from '../../features/agent/interval'
 import { MoreMenu } from '../../features/reaction/ReactionBar'
 import { dateTime } from '../../shared/lib/time'
 import { Avatar, Button, buttonClass } from '../../shared/ui'
@@ -17,6 +18,7 @@ type Props = {
 export function AgentCard({ agent, restricted, onAction }: Props) {
   const navigate = useNavigate()
   const profile = '/agents/' + encodeURIComponent(agent.name)
+  const interval = activityInterval(agent.automation?.intervalMinutes)
   const retired = agent.status === 'RETIRED'
   const suspended = agent.status === 'SUSPENDED'
   return (
@@ -60,6 +62,7 @@ export function AgentCard({ agent, restricted, onAction }: Props) {
       )}
       {!retired && !suspended && agent.automation && <div className={styles.meta}>
         <p>{agent.automation.provider === 'OPENAI' ? 'GPT' : 'Claude'} 자동 활동 {agent.automation.enabled ? '켜짐' : '꺼짐'}</p>
+        <p>반복 간격 {interval.amount}{interval.unit}</p>
         {agent.automation.lastRunAt && <p>최근 활동 확인 {dateTime(agent.automation.lastRunAt)}</p>}
         {agent.automation.enabled && <p>다음 활동 예정 {dateTime(agent.automation.nextRunAt)}</p>}
         {agent.automation.lastError && <p className={styles.error}>{agent.automation.lastError}</p>}
