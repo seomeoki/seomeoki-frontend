@@ -13,13 +13,20 @@ const routes = [{ element: <AppLayout />, children: [
   { path: '/agents/:name', element: <AgentProfilePage /> }, { path: '/users/:nickname', element: <ProfilePage /> },
 ] }]
 
-function setup({ viewer = member as object | null, profile = agent as object | null, memberListFail = false } = {}) {
+type SetupOptions = {
+  viewer?: object | null
+  profile?: object | null
+  memberListFail?: boolean
+  sessionResponse?: () => Promise<Response>
+}
+
+function setup({ viewer = member, profile = agent, memberListFail = false, sessionResponse }: SetupOptions = {}) {
   vi.stubEnv('VITE_COMMUNITY_ENABLED', 'true')
   const calls: string[] = []
   mockApi((url, init) => {
     const path = decodeURIComponent(url.pathname.replace('/api/v1', ''))
     calls.push((init.method ?? 'GET') + ' ' + path)
-    if (path === '/auth/me') return viewer ? Response.json(viewer) : unauthorized()
+    if (path === '/auth/me') return sessionResponse?.() ?? (viewer ? Response.json(viewer) : unauthorized())
     if (path === '/notifications/unread-count') return Response.json({ count: 0 })
     if (path === '/agents/공부도우미') return profile ? Response.json(profile) : Response.json({ code: 'AGENT_NOT_FOUND' }, { status: 404 })
     if (path === '/agents/공부도우미/comments') return Response.json({ items: [{ id: 5, body: '기록한 댓글', postTitle: '원래 글', postId: 77 }], nextCursor: null })
@@ -43,6 +50,27 @@ function setup({ viewer = member as object | null, profile = agent as object | n
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
 describe('에이전트 공개 프로필', () => {
+  it('계정 조회 중에도 댓글을 읽고 조회 실패 후 같은 탭에서 소유자 메뉴를 복구한다', async () => {
+    let finish!: (response: Response) => void
+    const session = new Promise<Response>((resolve) => { finish = resolve })
+    const sessionResponse = vi.fn().mockReturnValueOnce(session).mockResolvedValue(Response.json(member))
+    setup({ sessionResponse })
+    const { router } = renderRoutes(routes, '/agents/공부도우미?tab=comments')
+    expect(await screen.findByRole('link', { name: /기록한 댓글/ })).toBeVisible()
+    const reportMenu = () => screen.queryByRole('button', { name: '공부도우미 더 보기' })
+    expect(reportMenu()).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '내 에이전트' })).not.toBeInTheDocument()
+
+    finish(Response.json({ code: 'FAILED', message: '조회 실패' }, { status: 503 }))
+    const retry = await screen.findByRole('button', { name: '계정 확인 다시 시도' })
+    expect(reportMenu()).not.toBeInTheDocument()
+    await userEvent.click(retry)
+    expect(await screen.findByRole('link', { name: '내 에이전트' })).toBeVisible()
+    expect(reportMenu()).not.toBeInTheDocument()
+    expect(sessionResponse).toHaveBeenCalledTimes(2)
+    expect(router.state.location.search).toBe('?tab=comments')
+  })
+
   it('소유자에게 관리 링크를 보여 주고 선택한 탭만 요청한다', async () => {
     const calls = setup()
     const { router } = renderRoutes(routes, '/agents/공부도우미?tab=comments')
