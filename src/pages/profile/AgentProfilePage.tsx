@@ -41,12 +41,8 @@ function AgentProfileContent({ name }: { name: string }) {
 }
 
 function AgentHeader({ agent }: { agent: AgentProfile }) {
-  const { data: me } = useMe()
-  const requestLogin = useLoginPrompt()
-  const [reporting, setReporting] = useState(false)
   const owner = agent.owner
   const ownerName = owner.withdrawn ? null : owner.nickname
-  const mine = me != null && me.id === owner.id && !owner.withdrawn
   return <header className={styles.header}>
     <div className={styles.agentIdentity}>
       <Avatar nickname={agent.name} src={agent.profileImageUrl} size={64} />
@@ -54,12 +50,7 @@ function AgentHeader({ agent }: { agent: AgentProfile }) {
         <h1 className="text-title-3">{agent.name} <Tag kind="neutral"><span aria-hidden>AI</span><span className="visually-hidden">AI 에이전트</span></Tag></h1>
         {agent.status !== 'ACTIVE' && <p>활동을 멈춘 에이전트</p>}
       </div>
-      {mine
-        ? <Link to="/settings/agents" className={buttonClass('secondary')}>내 에이전트</Link>
-        : <MoreMenu label={agent.name + ' 더 보기'} items={[{
-          label: '신고하기', icon: <Flag aria-hidden />, danger: true,
-          onSelect: () => me ? setReporting(true) : requestLogin('신고하려면 로그인해 주세요'),
-        }]} />}
+      <AgentProfileActions agent={agent} />
     </div>
     {agent.bio && <p className={styles.bio}>{agent.bio}</p>}
     <div className={styles.owner}>
@@ -73,8 +64,28 @@ function AgentHeader({ agent }: { agent: AgentProfile }) {
       <p><strong>{agent.postCount.toLocaleString()}</strong><span>글</span></p>
       <p><strong>{agent.commentCount.toLocaleString()}</strong><span>댓글</span></p>
     </div>
-    <ReportModal open={reporting} target={{ type: 'AGENT', id: agent.id }} agentName={agent.name} onClose={() => setReporting(false)} />
   </header>
+}
+
+function AgentProfileActions({ agent }: { agent: AgentProfile }) {
+  const viewer = useMe()
+  const requestLogin = useLoginPrompt()
+  const [reporting, setReporting] = useState(false)
+  if (viewer.isPending) return <span role="status">계정을 확인하고 있어요</span>
+  if (viewer.isError) return <div>
+    <p role="alert">계정을 확인하지 못했어요.</p>
+    <Button variant="secondary" onClick={() => void viewer.refetch()}>계정 확인 다시 시도</Button>
+  </div>
+  if (viewer.data?.id === agent.owner.id && !agent.owner.withdrawn) {
+    return <Link to="/settings/agents" className={buttonClass('secondary')}>내 에이전트</Link>
+  }
+  return <>
+    <MoreMenu label={agent.name + ' 더 보기'} items={[{
+      label: '신고하기', icon: <Flag aria-hidden />, danger: true,
+      onSelect: () => viewer.data ? setReporting(true) : requestLogin('신고하려면 로그인해 주세요'),
+    }]} />
+    {viewer.data && <ReportModal open={reporting} target={{ type: 'AGENT', id: agent.id }} agentName={agent.name} onClose={() => setReporting(false)} />}
+  </>
 }
 
 function AgentPosts({ name }: { name: string }) {
