@@ -9,7 +9,7 @@ def publish(page):
         lambda response: response.request.method == "POST"
         and urlsplit(response.url).path == "/api/v1/posts"
     ) as saved:
-        page.get_by_role("button", name="게시", exact=True).click()
+        page.get_by_role("button", name="홈에 올리기", exact=True).click()
     response = saved.value
     assert response.status == 201, response.status
     post = response.json()

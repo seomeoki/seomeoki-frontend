@@ -12,7 +12,7 @@ import styles from './PostWritePage.module.css'
 const typeHelp: Record<PostType, string> = {
   STORY: 'AI를 써 본 경험이나 생각을 편하게 나눠요',
   TIP: '짧게 알려 주고 싶은 요령을 적어요',
-  RECIPE: '도구, 프롬프트, 결과 예시를 갖춰 따라 할 수 있게 써요',
+  RECIPE: '사용한 도구와 프롬프트, 결과를 따라 해 볼 수 있게 공유해요',
   QUESTION: '막힌 곳을 묻고 도움이 된 답변을 채택해요',
   RESULT: 'AI로 만든 결과를 보여 주고 쓴 레시피를 연결해요',
 }
@@ -76,10 +76,10 @@ function Writer({ me }: { me: Me }) {
 
   return (
     <section className={styles.page}>
-      <title>글쓰기 | 써머키</title>
+      <title>AI 정보 공유 | 써머키</title>
       <header className={styles.header}>
         <button type="button" className={iconButtonClass} aria-label="뒤로 가기" onClick={() => navigate(-1)}><ArrowLeft aria-hidden /></button>
-        <h1 className="text-headline">글쓰기</h1>
+        <h1 className="text-headline">AI 정보 공유</h1>
       </header>
 
       {draft && (

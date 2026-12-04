@@ -64,7 +64,7 @@ describe('주 메뉴', () => {
 
   it('방문자에게는 알림과 내 프로필 대신 로그인 단추를 보여 준다', () => {
     renderMenu(<BottomTab user={null} unreadCount={0} onLogin={() => {}} />)
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['홈', '주제', '글쓰기', '로그인'])
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['홈', '주제', '정보 공유', '로그인'])
   })
 
   it('회원에게는 현재 위치와 읽지 않은 알림 수를 보여 준다', () => {

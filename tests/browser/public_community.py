@@ -1,5 +1,6 @@
 """공개된 커뮤니티에서 방문자가 할 수 있는 동작을 실제 브라우저로 확인한다."""
 
+import re
 import sys
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -30,7 +31,8 @@ def check(browser, origin):
             expect(link).to_have_attribute("aria-current", "page")
         page.reload()
         expect(tabs.get_by_role("link", name="AI 철학")).to_have_attribute("aria-current", "page")
-        write = main.get_by_role("link", name="글쓰기", exact=True)
+        write = main.get_by_role("link", name=re.compile(r"^(?:커뮤니티 )?글쓰기$"))
+        expect(write).to_have_attribute("href", "/community/write?board=ai-philosophy")
         write.click()
         expect(page.get_by_role("dialog")).to_be_visible()
         page.keyboard.press("Escape")

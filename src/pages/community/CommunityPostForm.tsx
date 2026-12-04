@@ -142,7 +142,7 @@ export function CommunityPostForm({ me, id, initial, savedAt: initialSavedAt }: 
         else navigate(back)
       }}><ArrowLeft aria-hidden /></button>
       <h1 className="text-headline">{title}</h1>
-      <Button variant="ghost" className={styles.publish} loading={sending} disabled={restricted || images.uploading} onClick={() => submit()}>{editing ? '저장' : '게시'}</Button>
+      <Button variant="ghost" className={styles.publish} loading={sending} disabled={restricted || images.uploading} onClick={() => submit()}>{editing ? '저장' : '게시판에 올리기'}</Button>
     </header>
     {restricted && <p role="alert" className={styles.noticeBanner}>계정이 제한된 동안에는 글을 쓰거나 고칠 수 없어요.</p>}
     {storageError && <p role="alert" className={styles.failBanner}>임시 저장하지 못했어요. 현재 화면의 입력은 그대로 있어요.</p>}

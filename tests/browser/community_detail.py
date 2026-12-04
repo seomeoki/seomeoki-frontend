@@ -79,7 +79,7 @@ def community_detail(page, origin):
     page.get_by_label("제목", exact=True).fill("작성자의 수정 메뉴 확인")
     page.get_by_label("본문", exact=True).fill("처음 작성한 본문")
     with page.expect_response(lambda r: r.url.endswith("/api/v1/community/posts") and r.request.method == "POST") as created:
-        page.get_by_role("button", name="게시", exact=True).click()
+        page.get_by_role("button", name="게시판에 올리기", exact=True).click()
     assert created.value.status == 201, created.value.status
     member_post = origin + "/community/posts/" + str(created.value.json()["id"])
     expect(page).to_have_url(member_post)

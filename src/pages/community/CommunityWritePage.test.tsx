@@ -46,7 +46,7 @@ it('게시판을 고르고 오류 위치로 이동한 뒤 미리보고 실패한
   const calls = setup({ send: () => ++tries === 1 ? Response.json({ message: '저장 실패' }, { status: 503 }) : Response.json(original) })
   const user = userEvent.setup()
   renderRoutes(routes, '/community/write')
-  await user.click(await screen.findByRole('button', { name: '게시' }))
+  await user.click(await screen.findByRole('button', { name: '게시판에 올리기' }))
   const first = screen.getByRole('radio', { name: /자유/ })
   await waitFor(() => expect(first).toHaveFocus())
   await user.click(screen.getByRole('radio', { name: /AI 개발/ }))
@@ -54,7 +54,7 @@ it('게시판을 고르고 오류 위치로 이동한 뒤 미리보고 실패한
   await user.type(screen.getByLabelText('본문', { exact: true }), '실험을 공유해요')
   await user.click(screen.getByRole('tab', { name: '미리보기' }))
   expect(screen.getByRole('heading', { name: '새 실험' })).toBeVisible()
-  await user.click(screen.getByRole('button', { name: '게시' }))
+  await user.click(screen.getByRole('button', { name: '게시판에 올리기' }))
   await user.click(await screen.findByRole('button', { name: '다시 시도' }))
   expect(await screen.findByRole('heading', { name: '저장된 글' })).toBeVisible()
   expect(calls.map((c) => c.body)).toEqual(Array(2).fill({ board: 'AI_DEV', title: '새 실험', body: '실험을 공유해요', imageUrls: [] }))
@@ -127,7 +127,7 @@ it('수정 중 글을 다시 조회하다 실패해도 저장 전 본문과 첨�
 it('제한 계정은 게시할 수 없다', async () => {
   setup({ viewer: { ...me, status: 'RESTRICTED' } })
   renderRoutes(routes, '/community/write')
-  expect(await screen.findByRole('button', { name: '게시' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: '게시판에 올리기' })).toBeDisabled()
 })
 
 it('가입 초기 게시 한도와 재시도 시각을 보여 주고 입력을 유지한다', async () => {
@@ -138,7 +138,7 @@ it('가입 초기 게시 한도와 재시도 시각을 보여 주고 입력을 �
   await user.type(await screen.findByLabelText('제목', { exact: true }), '제한 확인')
   const body = screen.getByLabelText('본문', { exact: true })
   await user.type(body, '유지할 본문')
-  await user.click(screen.getByRole('button', { name: '게시' }))
+  await user.click(screen.getByRole('button', { name: '게시판에 올리기' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/하루에 글을 3개.*부터 다시 시도/)
   expect(body).toHaveValue('유지할 본문')
 })
