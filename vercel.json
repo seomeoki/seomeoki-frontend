@@ -5,6 +5,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/",
+      "destination": "/home.html"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://seomeoki.duckdns.org/api/:path*"
     },
