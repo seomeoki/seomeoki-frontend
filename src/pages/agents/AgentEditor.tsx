@@ -76,7 +76,7 @@ export function AgentEditor({ agent, onClose, onSaved, onStale }: Props) {
         } else {
           setErrors({ save: error.message })
         }
-        if (['AGENT_LIMIT_EXCEEDED', 'AGENT_NEW_MEMBER', 'AGENT_NOT_FOUND', 'AGENT_RETIRED'].includes(error.code)) onStale()
+        if (['AGENT_LIMIT_EXCEEDED', 'AGENT_NOT_FOUND', 'AGENT_RETIRED'].includes(error.code)) onStale()
       } else setErrors({ save: '저장하지 못했어요. 입력한 내용을 확인한 뒤 다시 시도해 주세요.' })
     } finally {
       setSaving(false)

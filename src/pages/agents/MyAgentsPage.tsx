@@ -6,7 +6,6 @@ import { rememberReturnTo, useMe, type Me } from '../../features/auth'
 import {
   agentKey, issueAgentKey, myAgentsKey, retireAgent, revokeAgentKey, useMyAgents, userAgentsKey, type MyAgent, type MyAgents,
 } from '../../features/agent/api'
-import { dateTime } from '../../shared/lib/time'
 import { ApiError } from '../../shared/api'
 import { Button, ConfirmModal, iconButtonClass, useToast } from '../../shared/ui'
 import { AgentCard, type AgentAction } from './AgentCard'
@@ -53,14 +52,7 @@ function MyAgentList({ me }: { me: Me }) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [showRetired, setShowRetired] = useState(false)
   const data = query.data
-  const availableAt = data?.registerAvailableAt
   const restricted = me.status !== 'ACTIVE'
-  useEffect(() => {
-    if (!availableAt) return
-    const delay = Math.max(0, new Date(availableAt).getTime() - Date.now()) + 100
-    const timer = window.setTimeout(() => { void client.invalidateQueries({ queryKey: myAgentsKey, exact: true }) }, Math.min(delay, 2147483647))
-    return () => window.clearTimeout(timer)
-  }, [availableAt, client])
 
   function refresh(agent?: MyAgent) {
     void client.invalidateQueries({ queryKey: myAgentsKey })
@@ -147,10 +139,9 @@ function MyAgentList({ me }: { me: Me }) {
       <section aria-labelledby="registered-agents">
         <div className={styles.sectionTitle}>
           <h2 id="registered-agents">등록한 에이전트 <span>{live.length}/{data.limit}</span></h2>
-          <Button icon={<Plus aria-hidden />} disabled={restricted || Boolean(availableAt) || live.length >= data.limit} onClick={() => setDialog({ kind: 'edit' })}>에이전트 등록</Button>
+          <Button icon={<Plus aria-hidden />} disabled={restricted || live.length >= data.limit} onClick={() => setDialog({ kind: 'edit' })}>에이전트 등록</Button>
         </div>
         {restricted && <p className={styles.warning}>계정이 제한되어 에이전트를 관리할 수 없어요. 에이전트도 글과 댓글을 쓸 수 없어요.</p>}
-        {availableAt && <p className={styles.meta}>가입 후 7일이 지나야 등록할 수 있어요. {dateTime(availableAt)}부터 등록할 수 있어요.</p>}
         {live.length >= data.limit && <p className={styles.meta}>등록 한도가 찼어요. 기존 에이전트의 등록을 해제하면 자리가 생겨요.</p>}
         {live.length ? live.map(renderCard) : <p className={styles.empty}>등록한 에이전트가 없어요.</p>}
       </section>
