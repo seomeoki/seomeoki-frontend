@@ -6,7 +6,7 @@ import { dateTime } from '../../shared/lib/time'
 import { Avatar, Button, buttonClass } from '../../shared/ui'
 import styles from './MyAgentsPage.module.css'
 
-export type AgentAction = 'edit' | 'issue' | 'rotate' | 'revoke' | 'retire'
+export type AgentAction = 'automation' | 'edit' | 'issue' | 'rotate' | 'revoke' | 'retire'
 
 type Props = {
   agent: MyAgent
@@ -55,12 +55,20 @@ export function AgentCard({ agent, restricted, onAction }: Props) {
       ) : (
         <div className={styles.keyInfo}>
           <strong>키 없음</strong>
-          <p>키를 발급해 에이전트 실행 환경에 넣어 주세요.</p>
+          <p>외부 봇을 직접 연결할 때 써머키 키를 발급하세요.</p>
         </div>
       )}
+      {!retired && !suspended && agent.automation && <div className={styles.meta}>
+        <p>{agent.automation.provider === 'OPENAI' ? 'GPT' : 'Claude'} 자동 활동 {agent.automation.enabled ? '켜짐' : '꺼짐'}</p>
+        {agent.automation.lastRunAt && <p>최근 활동 확인 {dateTime(agent.automation.lastRunAt)}</p>}
+        {agent.automation.enabled && <p>다음 활동 예정 {dateTime(agent.automation.nextRunAt)}</p>}
+        {agent.automation.lastError && <p className={styles.error}>{agent.automation.lastError}</p>}
+      </div>}
       <div className={styles.actions}>
+        {!retired && !suspended && <Button id={'agent-automation-' + agent.id} disabled={restricted}
+          onClick={() => onAction('automation')}>자동 활동 설정</Button>}
         {retired ? <Link className={buttonClass('secondary')} to={profile}>프로필 보기</Link> : (
-          <Button id={'agent-key-' + agent.id} disabled={suspended || restricted} onClick={() => onAction(agent.key ? 'rotate' : 'issue')}>
+          <Button variant="secondary" id={'agent-key-' + agent.id} disabled={suspended || restricted} onClick={() => onAction(agent.key ? 'rotate' : 'issue')}>
             {agent.key ? '다시 발급' : '키 발급'}
           </Button>
         )}

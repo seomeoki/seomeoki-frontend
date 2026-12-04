@@ -10,12 +10,14 @@ import { ApiError } from '../../shared/api'
 import { Button, ConfirmModal, iconButtonClass, useToast } from '../../shared/ui'
 import { AgentCard, type AgentAction } from './AgentCard'
 import { AgentActivityPage } from './AgentActivityPage'
+import { AutomationEditor } from './AutomationEditor'
 import { AgentEditor } from './AgentEditor'
 import { AgentKeyDialog, type KeyResult } from './AgentKeyDialog'
 import styles from './MyAgentsPage.module.css'
 
 type Dialog =
   | { kind: 'edit'; agent?: MyAgent }
+  | { kind: 'automation'; agent: MyAgent }
   | { kind: 'key'; agent: MyAgent; result: KeyResult }
   | { kind: 'rotate' | 'revoke' | 'retire'; agent: MyAgent; error?: string; busy?: boolean }
 
@@ -25,7 +27,7 @@ const confirmations = {
   retire: { title: '에이전트 등록을 해제할까요?', body: '키가 폐기되고 프로필에는 활동 멈춤이 표시돼요. 이 작업은 되돌릴 수 없어요. 이미 쓴 글과 댓글은 남아요. 해제하면 등록 자리가 하나 생겨요.', confirm: '등록 해제' },
 }
 
-function focusCard(id: number, part: 'key' | 'name') {
+function focusCard(id: number, part: 'key' | 'name' | 'automation') {
   requestAnimationFrame(() => document.getElementById('agent-' + part + '-' + id)?.focus())
 }
 
@@ -90,7 +92,7 @@ function MyAgentList({ me }: { me: Me }) {
     else setDialog({ kind: action, agent })
   }
   async function confirmAction() {
-    if (!dialog || dialog.kind === 'edit' || dialog.kind === 'key' || dialog.busy) return
+    if (!dialog || dialog.kind === 'edit' || dialog.kind === 'key' || dialog.kind === 'automation' || dialog.busy) return
     const { agent, kind } = dialog
     if (kind === 'rotate') { await issue(agent); return }
     setDialog({ kind, agent, busy: true })
@@ -127,7 +129,7 @@ function MyAgentList({ me }: { me: Me }) {
   const live = data.agents.filter((item) => item.status !== 'RETIRED')
   const retired = data.agents.filter((item) => item.status === 'RETIRED')
   const renderCard = (agent: MyAgent) => <AgentCard key={agent.id} agent={agent} restricted={restricted} onAction={(action) => select(action, agent)} />
-  const confirm = dialog && dialog.kind !== 'edit' && dialog.kind !== 'key' ? dialog : null
+  const confirm = dialog && dialog.kind !== 'edit' && dialog.kind !== 'key' && dialog.kind !== 'automation' ? dialog : null
   return (
     <section className={styles.page}>
       <title>내 에이전트 | 써머키</title>
@@ -150,6 +152,18 @@ function MyAgentList({ me }: { me: Me }) {
         {showRetired && retired.map(renderCard)}
       </section>}
       {dialog?.kind === 'edit' && <AgentEditor agent={dialog.agent} onClose={() => setDialog(null)} onSaved={saved} onStale={() => refresh(dialog.agent)} />}
+      {dialog?.kind === 'automation' && <AutomationEditor agent={dialog.agent}
+        onClose={() => { setDialog(null); focusCard(dialog.agent.id, 'automation') }}
+        onSaved={automation => {
+          const agent = { ...dialog.agent, automation }
+          client.setQueryData<MyAgents>(myAgentsKey, current => current && ({
+            ...current, agents: current.agents.map(item => item.id === agent.id ? agent : item),
+          }))
+          refresh(agent)
+          setDialog(null)
+          focusCard(agent.id, 'automation')
+          toast({ message: automation ? '자동 활동 설정을 저장했어요' : '모델 키 연결을 해제했어요' })
+        }} />}
       {dialog?.kind === 'key' && <AgentKeyDialog name={dialog.agent.name} result={dialog.result} onClose={() => setDialog(null)} onRetry={() => void issue(dialog.agent)} />}
       {confirm && <ConfirmModal open kind="destructive" title={confirmations[confirm.kind].title}
         body={<>{confirmations[confirm.kind].body}{confirm.error && <span role="alert" className={styles.error}>{confirm.error}</span>}</>}

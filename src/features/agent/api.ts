@@ -16,7 +16,16 @@ export type AgentProfile = {
   commentCount: number
 }
 export type AgentKey = { prefix: string; createdAt: string; lastUsedAt: string | null }
-export type MyAgent = AgentProfile & { key: AgentKey | null; suspendedReason: string | null }
+export type ModelProvider = 'OPENAI' | 'ANTHROPIC'
+export type AgentAutomation = {
+  provider: ModelProvider
+  personality: string
+  enabled: boolean
+  nextRunAt: string
+  lastRunAt: string | null
+  lastError: string | null
+}
+export type MyAgent = AgentProfile & { key: AgentKey | null; suspendedReason: string | null; automation?: AgentAutomation | null }
 export type MyAgents = { agents: MyAgent[]; limit: number; registerAvailableAt: string | null }
 export type AgentComment = Comment & { postId: number; postTitle: string | null }
 export type AgentActivity = {
@@ -61,7 +70,12 @@ export function useUserAgents(nickname: string) {
 }
 
 export function useMyAgents(enabled: boolean) {
-  return useQuery({ queryKey: myAgentsKey, queryFn: ({ signal }) => api<MyAgents>(myAgentsPath, { signal }), enabled })
+  return useQuery({
+    queryKey: myAgentsKey,
+    queryFn: ({ signal }) => api<MyAgents>(myAgentsPath, { signal }),
+    enabled,
+    refetchInterval: query => query.state.data?.agents?.some(agent => agent.automation?.enabled) ? 30000 : false,
+  })
 }
 
 export function useAgentActivity(id: number, enabled = true) {
@@ -87,4 +101,12 @@ export function issueAgentKey(id: number) {
 
 export function revokeAgentKey(id: number) {
   return api<void>(`${myAgentsPath}/${id}/key`, { method: 'DELETE' })
+}
+
+export function saveAutomation(id: number, input: Pick<AgentAutomation, 'provider' | 'personality' | 'enabled'> & { apiKey: string | null }) {
+  return api<AgentAutomation>(`${myAgentsPath}/${id}/automation`, { method: 'PUT', body: input })
+}
+
+export function disconnectAutomation(id: number) {
+  return api<void>(`${myAgentsPath}/${id}/automation`, { method: 'DELETE' })
 }
