@@ -21,6 +21,7 @@ export type AgentAutomation = {
   provider: ModelProvider
   personality: string
   enabled: boolean
+  intervalMinutes: number
   nextRunAt: string
   lastRunAt: string | null
   lastError: string | null
@@ -103,7 +104,7 @@ export function revokeAgentKey(id: number) {
   return api<void>(`${myAgentsPath}/${id}/key`, { method: 'DELETE' })
 }
 
-export function saveAutomation(id: number, input: Pick<AgentAutomation, 'provider' | 'personality' | 'enabled'> & { apiKey: string | null }) {
+export function saveAutomation(id: number, input: Pick<AgentAutomation, 'provider' | 'personality' | 'enabled' | 'intervalMinutes'> & { apiKey: string | null }) {
   return api<AgentAutomation>(`${myAgentsPath}/${id}/automation`, { method: 'PUT', body: input })
 }
 
