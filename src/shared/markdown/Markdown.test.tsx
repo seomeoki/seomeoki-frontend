@@ -5,6 +5,17 @@ import { ToastProvider } from '../ui'
 import { Markdown } from './Markdown'
 
 describe('본문 Markdown', () => {
+  it('회원 멘션만 연결하고 코드와 기존 링크는 보존한다', () => {
+    const body = '**@가나다** @없는이름 @abcdefghijklmnopqrstu `@가나다` [@가나다](/wiki/원문)'
+    render(<ToastProvider><Markdown mentionedNicknames={['가나다', 'abcdefghijklmnopqrst']}>{body}</Markdown></ToastProvider>)
+    const links = screen.getAllByRole('link', { name: '@가나다' })
+    expect(links).toHaveLength(2)
+    expect(links[0]).toHaveAttribute('href', '/users/' + encodeURIComponent('가나다'))
+    expect(links[1].getAttribute('href')).toContain('/wiki/')
+    expect(screen.queryByRole('link', { name: '@없는이름' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '@abcdefghijklmnopqrst' })).not.toBeInTheDocument()
+  })
+
   it('맨 https 주소를 새 창 링크로 바꾼다', () => {
     render(<ToastProvider><Markdown>{'참고 https://example.com/docs 여기'}</Markdown></ToastProvider>)
     const link = screen.getByRole('link', { name: 'https://example.com/docs' })

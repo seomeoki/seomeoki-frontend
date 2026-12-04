@@ -1,19 +1,21 @@
-import { Children, useMemo, useState, type ReactNode } from 'react'
-import ReactMarkdown, { type Components } from 'react-markdown'
+import { useMemo, useState } from 'react'
+import ReactMarkdown, { type Components, type Options } from 'react-markdown'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
+import { splitMentions } from '../lib/mentions'
 import { ConfirmModal } from '../ui'
 import styles from './Markdown.module.css'
 
 type Props = {
   children: string
   confirmLinks?: boolean
-  renderCommentText?: (text: string) => ReactNode
+  comment?: boolean
+  mentionedNicknames?: Iterable<string>
   // 목차에서 옮겨 갈 수 있게 제목에 section-순번 id를 붙인다
   anchorHeadings?: boolean
 }
 
-type Node = { type: string; tagName?: string; properties?: Record<string, unknown>; children?: Node[] }
+type Node = { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: Node[] }
 
 // 정리를 마친 뒤 1에서 3단계 제목에 순서대로 section-번호 id를 붙인다
 const numberHeadings = () => (tree: Node) => {
@@ -23,6 +25,25 @@ const numberHeadings = () => (tree: Node) => {
     node.children?.forEach(walk)
   }
   walk(tree)
+}
+
+function linkMemberMentions(nicknames: Iterable<string>) {
+  const members = new Set(nicknames)
+  function walk(node: Node) {
+    if (!node.children || ['a', 'pre', 'code'].includes(node.tagName ?? '')) return
+    node.children = node.children.flatMap((child): Node[] => {
+      if (child.type !== 'text' || !child.value?.includes('@')) {
+        walk(child)
+        return [child]
+      }
+      return splitMentions(child.value).map(({ text, mention }) => {
+        const label = { type: 'text', value: text }
+        if (!mention || !members.has(mention)) return label
+        return { type: 'element', tagName: 'a', properties: { href: '/users/' + encodeURIComponent(mention) }, children: [label] }
+      })
+    })
+  }
+  return walk
 }
 
 // remark가 각주 id에 이미 user-content- 접두어를 붙이므로 sanitize가 한 번 더 붙이지 않게 한다. 원시 HTML은 받지 않는다
@@ -39,7 +60,7 @@ function destination(href?: string) {
 }
 
 // 본문 Markdown. 맨 주소도 링크로 바꾸고 위험한 태그와 속성은 rehype-sanitize가 지운다
-export function Markdown({ children, confirmLinks, renderCommentText, anchorHeadings }: Props) {
+export function Markdown({ children, confirmLinks, comment, mentionedNicknames, anchorHeadings }: Props) {
   const [pending, setPending] = useState<string>()
 
   const components = useMemo<Components>(() => ({
@@ -63,15 +84,16 @@ export function Markdown({ children, confirmLinks, renderCommentText, anchorHead
       )
     },
     img: ({ src, alt }) => <img src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} loading="lazy" />,
-    ...(renderCommentText && {
-      p: ({ children: content }) => <p>{Children.map(content, (part) => typeof part === 'string' ? renderCommentText(part) : part)}</p>,
-    }),
-  }), [confirmLinks, renderCommentText])
+  }), [confirmLinks])
+
+  const plugins: NonNullable<Options['rehypePlugins']> = [sanitize]
+  if (anchorHeadings) plugins.push(numberHeadings)
+  if (mentionedNicknames) plugins.push([linkMemberMentions, mentionedNicknames])
 
   return (
-    <div className={renderCommentText ? styles.comment : styles.markdown}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={anchorHeadings ? [sanitize, numberHeadings] : [sanitize]}
-        allowedElements={renderCommentText ? ['p', 'a', 'code', 'br'] : undefined} unwrapDisallowed components={components}>{children}</ReactMarkdown>
+    <div className={comment ? styles.comment : styles.markdown}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={plugins}
+        allowedElements={comment ? ['p', 'a', 'code', 'br'] : undefined} unwrapDisallowed components={components}>{children}</ReactMarkdown>
       <ConfirmModal
         open={pending !== undefined}
         kind="link"

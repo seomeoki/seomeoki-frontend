@@ -4,6 +4,7 @@ import type { Author } from '../post/types'
 
 // 답글이 남은 삭제 댓글은 removed가 true이고 작성자와 본문이 비어 있다
 export type Comment = {
+  mentionedNicknames?: string[]
   id: number
   parentId: number | null
   author: Author | null

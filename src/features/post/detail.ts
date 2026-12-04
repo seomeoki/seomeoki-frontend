@@ -43,6 +43,7 @@ export type PostDetail = {
   removedByOwner?: boolean
   title: string | null
   body: string | null
+  mentionedNicknames?: string[]
   questionAttemptsOffset?: number | null
   topicId: number | null
   tools: PostTool[]
