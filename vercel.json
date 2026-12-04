@@ -1,12 +1,12 @@
 {
   "framework": "vite",
   "installCommand": "npm ci",
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && mv dist/index.html dist/app.html && mv dist/home.html dist/index.html",
   "outputDirectory": "dist",
   "rewrites": [
     {
       "source": "/",
-      "destination": "/home.html"
+      "destination": "/index.html"
     },
     {
       "source": "/api/:path*",
@@ -26,7 +26,7 @@
     },
     {
       "source": "/wiki/new",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/:section(posts|wiki|users|topics)/:id",
@@ -38,7 +38,7 @@
     },
     {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/app.html"
     }
   ]
 }
