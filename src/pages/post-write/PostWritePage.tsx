@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, Bell, Lock } from 'lucide-react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { rememberReturnTo, useMe, type Me } from '../../features/auth'
-import { POST_TYPES, type PostType } from '../../features/post'
+import { POST_TYPES, postTypeLabel, type PostType } from '../../features/post'
 import { clearDraft, emptyForm, latestDraft, readDraft, type Draft, type PostForm as Form } from '../../features/post/write/form'
 import { PostForm } from '../../features/post/write/PostForm'
 import { useTopics } from '../../features/topic/api'
@@ -17,9 +17,8 @@ const typeHelp: Record<PostType, string> = {
   RESULT: 'AI로 만든 결과를 보여 주고 쓴 레시피를 연결해요',
 }
 
-const typeName: Record<PostType, string> = { STORY: '이야기', TIP: '팁', RECIPE: '레시피', QUESTION: '질문', RESULT: '결과물' }
 // 받침이 있으면 이에요, 없으면 예요
-const draftNoun: Record<PostType, string> = { STORY: '이야기예요', TIP: '팁이에요', RECIPE: '레시피예요', QUESTION: '질문이에요', RESULT: '결과물이에요' }
+const draftNoun: Record<PostType, string> = { STORY: '자유 글이에요', TIP: '팁이에요', RECIPE: '레시피예요', QUESTION: '질문이에요', RESULT: '결과물이에요' }
 const when = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export default function PostWritePage() {
@@ -105,7 +104,7 @@ function Writer({ me }: { me: Me }) {
         {POST_TYPES.map((type) => (
           <label key={type} className={styles.type}>
             <span>
-              <span className="text-body-1-strong">{typeName[type]}</span>
+              <span className="text-body-1-strong">{postTypeLabel[type]}</span>
               <span className={styles.typeHelp}>{typeHelp[type]}</span>
             </span>
             <input type="radio" name="post-type" value={type} checked={choice === type} onChange={() => setChoice(type)} />

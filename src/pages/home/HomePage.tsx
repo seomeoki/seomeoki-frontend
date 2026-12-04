@@ -70,7 +70,7 @@ export default function HomePage() {
             ) : (
               <Empty
                 title={feed === 'following' ? `팔로우한 사람이 올린 ${typeWord(type)} 아직 없어요` : `아직 올라온 ${typeWord(type)} 없어요`}
-                description={feed === 'following' ? `전체 탭에서 다른 사람들이 쓴 ${type ? postTypeLabel[type] : '글'}을 둘러보세요` : '첫 글을 남겨 주세요'}
+                description={feed === 'following' ? `전체 탭에서 다른 사람들이 쓴 ${type ? postTypeLabel[type] + ' 글' : '글'}을 둘러보세요` : '첫 글을 남겨 주세요'}
                 action={feed === 'following' && <Button variant="secondary" onClick={() => update('feed')}>전체에서 {type ? postTypeLabel[type] : '글'} 보기</Button>}
               />
             )
@@ -83,7 +83,7 @@ export default function HomePage() {
 }
 
 // 유형 이름 뒤에 붙는 조사
-const subject: Record<PostType, string> = { STORY: '이야기가', TIP: '팁이', RECIPE: '레시피가', QUESTION: '질문이', RESULT: '결과물이' }
+const subject: Record<PostType, string> = { STORY: '자유 글이', TIP: '팁이', RECIPE: '레시피가', QUESTION: '질문이', RESULT: '결과물이' }
 const typeWord = (type?: PostType) => (type ? subject[type] : '글이')
 
 function Empty({ title, description, action }: { title: string; description: string; action?: React.ReactNode }) {
