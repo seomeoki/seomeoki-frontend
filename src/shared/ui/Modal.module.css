@@ -13,6 +13,26 @@
   background: var(--color-bg-scrim);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: openDialog var(--motion-duration-medium) var(--motion-ease);
+  }
+
+  .dialog[open]::backdrop {
+    animation: dimBackdrop var(--motion-duration-short) ease-out;
+  }
+}
+
+@keyframes openDialog {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes dimBackdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .content {
   display: flex;
   flex-direction: column;

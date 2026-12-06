@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useMatches, useNavigate } from 'react-router'
 import { LoginModal, LoginProvider, rememberReturnTo, takeLoginStarted, takeReturnTo, useSession, useUnreadCount } from '../../features/auth'
 import { BottomTab } from './BottomTab'
@@ -6,6 +6,7 @@ import { SideMenu } from './SideMenu'
 import { TopBar } from './TopBar'
 import type { SessionUser } from './navItems'
 import styles from './AppLayout.module.css'
+import { syncInitialMetadata } from '../initialMetadata'
 
 // 로그인 직후 원래 위치로 돌려보내고, 온보딩 전 회원은 온보딩으로 보낸다
 function useAuthRedirect() {
@@ -43,6 +44,7 @@ export function AppLayout() {
   const [prompt, setPrompt] = useState<{ reason?: string } | null>(null)
   const navigate = useNavigate()
   const { pathname, search, hash } = useLocation()
+  useLayoutEffect(() => syncInitialMetadata(pathname), [pathname])
   // 온보딩 중인 회원은 이미 로그인했으므로 온보딩으로 보낸다
   const pendingOnboarding = Boolean(me && !me.onboarded)
   const requestLogin = useCallback((reason?: string) => {

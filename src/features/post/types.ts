@@ -21,7 +21,7 @@ export type PostSummary = {
   type: PostType
   space?: PostSpace
   board?: CommunityBoard | null
-  // 이야기, 팁, 결과물은 제목이 없을 수 있다
+  // 자유, 팁, 결과물은 제목이 없을 수 있다
   title: string | null
   excerpt: string
   topicId: number | null
@@ -40,7 +40,7 @@ export type PostSummary = {
 }
 
 export const postTypeLabel: Record<PostType, string> = {
-  STORY: '이야기',
+  STORY: '자유',
   TIP: '팁',
   RECIPE: '레시피',
   QUESTION: '질문',

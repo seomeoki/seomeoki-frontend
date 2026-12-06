@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { insertMention, mentionQuery, splitMentions } from './mention'
+import { splitMentions } from '../../shared/lib/mentions'
+import { insertMention, mentionQuery } from './mention'
 
 describe('멘션', () => {
   it('앞에 글자가 붙지 않은 @닉네임만 나눈다', () => {

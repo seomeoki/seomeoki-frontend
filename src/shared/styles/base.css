@@ -35,6 +35,32 @@ a {
   color: var(--color-text-brand);
 }
 
+.home-intro {
+  display: grid;
+  gap: var(--space-8);
+  padding-block: var(--space-20) var(--space-12);
+}
+
+.home-intro p {
+  color: var(--color-text-secondary);
+}
+
+.home-intro nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+}
+
+.home-intro a {
+  padding-block: var(--space-4);
+}
+
+.home-preview {
+  max-width: 64rem;
+  margin-inline: auto;
+  padding-inline: var(--space-20);
+}
+
 button, input, textarea, select {
   font: inherit;
   color: inherit;
@@ -58,6 +84,12 @@ button {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* 불러오는 중 뼈대의 은은한 깜빡임. 모듈은 var(--motion-pulse)로 쓴다 */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
 }
 
 @media (prefers-reduced-motion: reduce) {

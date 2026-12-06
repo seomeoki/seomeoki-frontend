@@ -21,8 +21,8 @@ import { usePostImages } from './usePostImages'
 import { SourceRecipeField } from './SourceRecipeField'
 import styles from './PostForm.module.css'
 
-const writeTitle: Record<PostType, string> = { STORY: '이야기 쓰기', TIP: '팁 쓰기', RECIPE: '레시피 쓰기', QUESTION: '질문하기', RESULT: '결과물 올리기' }
-const objectLabel: Record<PostType, string> = { STORY: '이야기를', TIP: '팁을', RECIPE: '레시피를', QUESTION: '질문을', RESULT: '결과물을' }
+const writeTitle: Record<PostType, string> = { STORY: '자유 글 쓰기', TIP: '팁 쓰기', RECIPE: '레시피 쓰기', QUESTION: '질문하기', RESULT: '결과물 올리기' }
+const objectLabel: Record<PostType, string> = { STORY: '자유 글을', TIP: '팁을', RECIPE: '레시피를', QUESTION: '질문을', RESULT: '결과물을' }
 
 type Props = {
   me: Me
@@ -233,8 +233,8 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
       <title>{`${editing ? '글 고치기' : writeTitle[t]} | 써머키`}</title>
       <header className={styles.header}>
         <button type="button" className={iconButtonClass} aria-label="뒤로 가기" onClick={() => dirty ? setBackRequested(true) : onBack()}><ArrowLeft aria-hidden /></button>
-        <h1 className="text-headline">{editing ? `${postTypeLabel[t]} 고치기` : writeTitle[t]}</h1>
-        <Button variant="ghost" className={styles.publish} loading={sending} disabled={images.uploading} onClick={() => submit()}>{editing ? '저장' : '게시'}</Button>
+        <h1 className="text-headline">{editing ? `${t === 'STORY' ? '자유 글' : postTypeLabel[t]} 고치기` : writeTitle[t]}</h1>
+        <Button variant="ghost" className={styles.publish} loading={sending} disabled={images.uploading} onClick={() => submit()}>{editing ? '저장' : '홈에 올리기'}</Button>
       </header>
 
       <div className={styles.tabs} role="tablist" aria-label="작성과 미리보기">
@@ -374,7 +374,7 @@ export function PostForm({ me, initial, postId, savedAt: initialSavedAt, onBack 
         kind="destructive"
         title={editing ? '고친 내용을 버릴까요?' : '쓰던 글을 두고 나갈까요?'}
         body={<>
-          {editing ? '저장하지 않고 나가면 고친 내용이 사라져요' : discardRequested ? '임시 저장하지 못했어요. 지금 나가면 마지막 입력을 복원할 수 없어요.' : '나갈 때까지 쓴 내용은 이 기기에 임시 저장해요. 다시 글쓰기에서 이어서 쓸 수 있어요.'}
+          {editing ? '저장하지 않고 나가면 고친 내용이 사라져요' : discardRequested ? '임시 저장하지 못했어요. 지금 나가면 마지막 입력을 복원할 수 없어요.' : '나갈 때까지 쓴 내용은 이 기기에 임시 저장해요. AI 정보 공유에서 이어서 쓸 수 있어요.'}
           {images.uploading && ' 지금 나가면 올리는 중인 이미지는 복원할 수 없어요.'}
         </>}
         cancelLabel={editing ? '계속 고치기' : '계속 쓰기'}

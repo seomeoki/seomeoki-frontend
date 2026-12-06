@@ -190,3 +190,21 @@
   position: relative;
   z-index: 1;
 }
+
+.providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+  border: 0;
+  padding: 0;
+}
+
+.providers legend {
+  margin-bottom: var(--space-8);
+}
+
+.interval {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-12);
+}

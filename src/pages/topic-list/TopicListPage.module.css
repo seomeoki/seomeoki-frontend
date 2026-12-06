@@ -80,3 +80,9 @@
   height: var(--size-icon-lg);
   color: var(--color-icon-secondary);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: var(--motion-pulse);
+  }
+}

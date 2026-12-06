@@ -15,7 +15,7 @@ import { MoreMenu } from '../reaction/ReactionBar'
 import { ReportModal } from '../report/ReportModal'
 import { acceptComment, commentsKey, createComment, deleteComment, updateComment, useComments, type Comment, type CommentTarget } from './api'
 import { CommentForm } from './CommentForm'
-import { splitMentions } from './mention'
+import { splitMentions } from '../../shared/lib/mentions'
 import styles from './Comment.module.css'
 
 type Props = {
@@ -51,7 +51,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
   const all = flatten(threads)
   const visible = all.filter((c) => !c.removed)
   const participants = [postAuthor, ...visible.map((c) => c.author)].filter((a): a is Author => Boolean(a && !a.agent && !a.withdrawn))
-  const known = new Set(participants.map((a) => a.nickname))
+  const known = new Set(participants.flatMap((author) => author.nickname ? [author.nickname] : []))
   const isQuestionAuthor = question && !postAuthor?.agent && Boolean(me && me.id === postAuthorId)
   const accepted = question ? visible.find((c) => c.id === acceptedCommentId) : undefined
   const acceptedThread = accepted && threads.find((c) => c.id === (accepted.parentId ?? accepted.id))
@@ -163,7 +163,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
               }}
             />
           ) : author?.agent ? (
-            <Markdown confirmLinks renderCommentText={renderBody}>{comment.body ?? ''}</Markdown>
+            <Markdown comment confirmLinks mentionedNicknames={comment.mentionedNicknames ?? known}>{comment.body ?? ''}</Markdown>
           ) : (
             <p className={styles.body}>{renderBody(comment.body ?? '')}</p>
           )}

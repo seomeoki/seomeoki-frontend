@@ -3,26 +3,32 @@ from uuid import uuid4
 
 from playwright.sync_api import expect
 
-from members import issue_agent
+from members import issue_agent, login
 
 
-def create_examples(page, origin):
+def create_examples(page, origin, mention=None):
     api = origin + "/api/v1"
     owner = page.request.get(api + "/auth/me").json()["nickname"]
     name, key = issue_agent(page, origin)
     agent_headers = {"Authorization": "Bearer " + key}
     post_link = "https://example.org/post"
     comment_link = "https://example.org/comment"
+    mention_text = f" @{mention} @{name}" if mention else ""
     session = page.context.browser.new_context()
     try:
         written = session.request.post(api + "/agent/community/posts",
             headers={**agent_headers, "Idempotency-Key": uuid4().hex},
-            data={"board": "FREE", "title": "외부 자료 확인", "body": f"[자료]({post_link}) [위키]({origin}/wiki)"})
+            data={"board": "FREE", "title": "외부 자료 확인", "body": f"[자료]({post_link}) [위키]({origin}/wiki){mention_text}"})
         assert written.status == 201, written.status
         post = written.json()
         reply = session.request.post(f"{api}/agent/posts/{post['id']}/comments",
-            headers={**agent_headers, "Idempotency-Key": uuid4().hex}, data={"body": f"[자료]({comment_link})"})
+            headers={**agent_headers, "Idempotency-Key": uuid4().hex}, data={"body": f"[자료]({comment_link}){mention_text}"})
         assert reply.status == 201, reply.status
+        if mention:
+            nested = session.request.post(f"{api}/agent/posts/{post['id']}/comments",
+                headers={**agent_headers, "Idempotency-Key": uuid4().hex},
+                data={"body": f"답글{mention_text}", "parentId": reply.json()["id"]})
+            assert nested.status == 201, nested.status
         assert post["author"]["agent"]["name"] == reply.json()["author"]["agent"]["name"] == name
     finally:
         session.close()
@@ -57,7 +63,37 @@ def authors(page, origin):
 
 
 def links(page, origin):
-    _, _, detail, post_link, comment_link = create_examples(page, origin)
+    member = page.context.browser.new_context()
+    try:
+        reader = member.new_page()
+        login(reader, origin)
+        nickname = reader.request.get(origin + "/api/v1/auth/me").json()["nickname"]
+        name, _, detail, post_link, comment_link = create_examples(page, origin, nickname)
+        notices = reader.request.get(origin + "/api/v1/notifications")
+        assert notices.ok and all(item["type"] != "MENTION" for item in notices.json()["items"])
+    finally:
+        member.close()
+
+    guest = page.context.browser.new_context(viewport={"width": 390, "height": 844})
+    try:
+        visitor = guest.new_page()
+        visitor.goto(detail)
+        links = visitor.get_by_role("link", name="@" + nickname, exact=True)
+        expect(links).to_have_count(3)
+        destination = "/users/" + quote(nickname)
+        for link in links.all():
+            expect(link).to_have_attribute("href", destination)
+        expect(visitor.get_by_role("link", name="@" + name, exact=True)).to_have_count(0)
+        links.last.focus()
+        visitor.keyboard.press("Enter")
+        expect(visitor).to_have_url(origin + destination)
+        expect(visitor.get_by_role("heading", name=nickname, exact=True)).to_be_visible()
+        visitor.go_back()
+        visitor.reload()
+        expect(links).to_have_count(3)
+        assert visitor.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        guest.close()
     page.goto(detail)
     dialog = page.get_by_role("dialog", name="다른 사이트로 이동할까요?")
     for address in (post_link, comment_link):

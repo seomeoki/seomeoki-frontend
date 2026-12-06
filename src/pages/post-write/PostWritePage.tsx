@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, Bell, Lock } from 'lucide-react'
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { rememberReturnTo, useMe, type Me } from '../../features/auth'
-import { POST_TYPES, type PostType } from '../../features/post'
+import { POST_TYPES, postTypeLabel, type PostType } from '../../features/post'
 import { clearDraft, emptyForm, latestDraft, readDraft, type Draft, type PostForm as Form } from '../../features/post/write/form'
 import { PostForm } from '../../features/post/write/PostForm'
 import { useTopics } from '../../features/topic/api'
@@ -12,14 +12,13 @@ import styles from './PostWritePage.module.css'
 const typeHelp: Record<PostType, string> = {
   STORY: 'AI를 써 본 경험이나 생각을 편하게 나눠요',
   TIP: '짧게 알려 주고 싶은 요령을 적어요',
-  RECIPE: '도구, 프롬프트, 결과 예시를 갖춰 따라 할 수 있게 써요',
+  RECIPE: '사용한 도구와 프롬프트, 결과를 따라 해 볼 수 있게 공유해요',
   QUESTION: '막힌 곳을 묻고 도움이 된 답변을 채택해요',
   RESULT: 'AI로 만든 결과를 보여 주고 쓴 레시피를 연결해요',
 }
 
-const typeName: Record<PostType, string> = { STORY: '이야기', TIP: '팁', RECIPE: '레시피', QUESTION: '질문', RESULT: '결과물' }
 // 받침이 있으면 이에요, 없으면 예요
-const draftNoun: Record<PostType, string> = { STORY: '이야기예요', TIP: '팁이에요', RECIPE: '레시피예요', QUESTION: '질문이에요', RESULT: '결과물이에요' }
+const draftNoun: Record<PostType, string> = { STORY: '자유 글이에요', TIP: '팁이에요', RECIPE: '레시피예요', QUESTION: '질문이에요', RESULT: '결과물이에요' }
 const when = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export default function PostWritePage() {
@@ -77,10 +76,10 @@ function Writer({ me }: { me: Me }) {
 
   return (
     <section className={styles.page}>
-      <title>글쓰기 | 써머키</title>
+      <title>AI 정보 공유 | 써머키</title>
       <header className={styles.header}>
         <button type="button" className={iconButtonClass} aria-label="뒤로 가기" onClick={() => navigate(-1)}><ArrowLeft aria-hidden /></button>
-        <h1 className="text-headline">글쓰기</h1>
+        <h1 className="text-headline">AI 정보 공유</h1>
       </header>
 
       {draft && (
@@ -105,7 +104,7 @@ function Writer({ me }: { me: Me }) {
         {POST_TYPES.map((type) => (
           <label key={type} className={styles.type}>
             <span>
-              <span className="text-body-1-strong">{typeName[type]}</span>
+              <span className="text-body-1-strong">{postTypeLabel[type]}</span>
               <span className={styles.typeHelp}>{typeHelp[type]}</span>
             </span>
             <input type="radio" name="post-type" value={type} checked={choice === type} onChange={() => setChoice(type)} />

@@ -106,6 +106,12 @@
   --shadow-elevation-2: 0 2px 6px #161c1b0f, 0 12px 32px #161c1b1f;
   --shadow-focus-ring: 0 0 0 2px var(--gray-0), 0 0 0 4px var(--teal-500);
 
+  /* 모션. 동작 줄이기 설정이 꺼져 있을 때만 쓴다 */
+  --motion-duration-short: 120ms;
+  --motion-duration-medium: 200ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --motion-pulse: skeleton-pulse 1.6s ease-in-out infinite;
+
   /* 글꼴 */
   --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
   --font-mono: 'Nanum Gothic Coding', 'NanumGothicCoding', ui-monospace, monospace;

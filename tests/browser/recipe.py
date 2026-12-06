@@ -9,7 +9,7 @@ def publish(page):
         lambda response: response.request.method == "POST"
         and urlsplit(response.url).path == "/api/v1/posts"
     ) as saved:
-        page.get_by_role("button", name="게시", exact=True).click()
+        page.get_by_role("button", name="홈에 올리기", exact=True).click()
     response = saved.value
     assert response.status == 201, response.status
     post = response.json()
@@ -97,10 +97,18 @@ def freshness(page, origin):
     expect(note).to_have_count(0)
     page.goto(origin + "/write?type=STORY")
     page.get_by_label("내용", exact=True).fill("일반 글의 수정 안내 검증")
+    expect(page.get_by_role("heading", name="자유 글 쓰기")).to_be_visible()
     story = publish(page)
+    assert story["type"] == "STORY"
     page.goto(f"{origin}/posts/{story['id']}/edit")
-    expect(page.get_by_role("heading", name="이야기 고치기")).to_be_visible()
+    expect(page.get_by_role("heading", name="자유 글 고치기")).to_be_visible()
     expect(note).to_have_count(0)
+    page.goto(origin + "/")
+    page.get_by_role("button", name="자유", exact=True).click()
+    card = page.get_by_role("article", name="일반 글의 수정 안내 검증")
+    expect(card.get_by_text("자유", exact=True)).to_be_visible()
+    page.reload()
+    expect(card).to_be_visible()
 
 def result_link(page, origin):
     address = "http://127.0.0.1:8080/robots.txt"

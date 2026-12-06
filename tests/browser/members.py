@@ -22,7 +22,7 @@ def login(page, origin=ORIGIN, *, eligible=False, operator=False, check_consent=
     assert saved.value.status == 200, saved.value.status
     page.wait_for_url(origin + "/")
     page.reload()
-    expect(page.get_by_role("heading", name="홈", exact=True)).to_have_count(1)
+    expect(page.get_by_role("heading", name="써머키 AI 활용 레시피 커뮤니티", exact=True)).to_be_visible()
     response = page.request.get(origin + "/api/v1/auth/me")
     account = response.json()
     assert response.ok and account["nickname"] == nickname

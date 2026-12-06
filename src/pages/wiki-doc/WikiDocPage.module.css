@@ -200,3 +200,9 @@
 .toc[open] summary svg {
   transform: rotate(180deg);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: var(--motion-pulse);
+  }
+}
