@@ -266,3 +266,9 @@
     background: var(--color-bg-subtle);
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: var(--motion-pulse);
+  }
+}

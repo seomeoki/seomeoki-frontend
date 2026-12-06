@@ -15,11 +15,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .dialog[open] {
-    animation: openDialog 160ms cubic-bezier(0.2, 0, 0, 1);
+    animation: openDialog var(--motion-duration-medium) var(--motion-ease);
   }
 
   .dialog[open]::backdrop {
-    animation: dimBackdrop 120ms ease-out;
+    animation: dimBackdrop var(--motion-duration-short) ease-out;
   }
 }
 
