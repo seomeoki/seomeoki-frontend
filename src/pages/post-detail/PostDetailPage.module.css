@@ -244,3 +244,9 @@
     animation: none;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: var(--motion-pulse);
+  }
+}

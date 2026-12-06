@@ -86,6 +86,12 @@ button {
   white-space: nowrap;
 }
 
+/* 불러오는 중 뼈대의 은은한 깜빡임. 모듈은 var(--motion-pulse)로 쓴다 */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

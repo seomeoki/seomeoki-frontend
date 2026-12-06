@@ -50,3 +50,14 @@
   color: var(--color-text-inverse);
   font: 600 15px/20px var(--font-sans);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: riseToast var(--motion-duration-medium) var(--motion-ease);
+  }
+}
+
+@keyframes riseToast {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}

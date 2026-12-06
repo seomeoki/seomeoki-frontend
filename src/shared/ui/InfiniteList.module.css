@@ -98,3 +98,9 @@
   margin-left: calc(-1 * var(--space-16));
   color: var(--color-text-brand);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: var(--motion-pulse);
+  }
+}

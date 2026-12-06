@@ -75,6 +75,23 @@
   }
 }
 
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  dialog.loginModal[open] {
+    animation: riseSheet var(--motion-duration-medium) var(--motion-ease);
+  }
+}
+
+@keyframes riseSheet {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .socialButton {
+    transition: background-color var(--motion-duration-short) ease-out;
+  }
+}
+
 .note {
   font: 400 13px/20px var(--font-sans);
   color: var(--color-text-secondary);
