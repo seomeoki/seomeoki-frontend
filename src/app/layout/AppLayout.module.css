@@ -73,3 +73,24 @@
     padding: 0;
   }
 }
+
+.policyLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4) var(--space-16);
+  padding: var(--space-12) var(--space-16) calc(var(--space-80) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border-default);
+}
+
+.policyLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch-min);
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  .policyLinks { padding-bottom: var(--space-16); }
+}

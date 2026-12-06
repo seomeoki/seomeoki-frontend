@@ -18,6 +18,24 @@ describe('안내', () => {
     expect(screen.getByRole('link', { name: 'devjack050700@gmail.com' })).toHaveAttribute('href', 'mailto:devjack050700@gmail.com')
   })
 
+  it('현재 방침과 12월 3일에 공개했던 방침 사이를 오간다', async () => {
+    mockApi(() => unauthorized())
+    renderRoutes([
+      { path: '/guide/previous/:doc', element: <GuidePage /> },
+      { path: '/guide/:doc', element: <GuidePage /> },
+    ], '/guide/privacy')
+    await userEvent.click(await screen.findByRole('link', { name: '2026년 12월 3일 개인정보 처리방침 보기' }))
+    expect(await screen.findByRole('heading', { level: 1, name: '이전 개인정보 처리방침' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: '현재 개인정보 처리방침 보기' }))
+    expect(await screen.findByText('2026년 12월 4일에 고침')).toBeInTheDocument()
+  })
+
+  it('공고하지 않은 개정안은 직접 주소로도 열리지 않는다', async () => {
+    mockApi(() => unauthorized())
+    renderRoutes([{ path: '/guide/:doc', element: <GuidePage /> }], '/guide/notice')
+    expect(await screen.findByRole('heading', { name: '찾을 수 없는 페이지예요' })).toBeInTheDocument()
+  })
+
   it('안내 문서 사이를 오간다', async () => {
     mockApi(() => unauthorized())
     const { router } = renderRoutes([{ path: '/guide/:doc', element: <GuidePage /> }], '/guide/rules')

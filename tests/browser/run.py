@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 from members import ORIGIN, issue_agent, login
+from policy import check_consent_links
 from targets import SCREENS
 
 # 기능 변경과 같은 커밋에 포함된 화면 시나리오도 불러온다
@@ -41,7 +42,8 @@ if __name__ == "__main__":
         try:
             page.on("response", lambda r: print(f"{r.request.method} {urlsplit(r.url).path} {r.status}", flush=True)
                     if r.request.resource_type in ("document", "xhr", "fetch") else None)
-            login(page, eligible=scenario in {"authors", "links", "notifications", "activity", "agent_profile", "agent_moderation", "community_detail"})
+            login(page, check_consent=check_consent_links if scenario == "smoke" else None,
+                  eligible=scenario in {"authors", "links", "notifications", "activity", "agent_profile", "agent_moderation", "community_detail"})
             check_screen(browser, page, scenario)
             print(f"Chrome 검증 통과: {scenario}")
         except Exception:
