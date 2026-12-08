@@ -22,10 +22,12 @@ export default function OnboardingPage() {
   const [step, setStep] = useState<Step>('consent')
   const [nickname, setNickname] = useState('')
   const [nicknameError, setNicknameError] = useState<string>()
+  const [agreeAge, setAgreeAge] = useState(false)
   const [agreeTerms, setAgreeTerms] = useState(false)
   const [agreePrivacy, setAgreePrivacy] = useState(false)
   const [agreeLicense, setAgreeLicense] = useState(false)
   const [consentTried, setConsentTried] = useState(false)
+  const [consentError, setConsentError] = useState<string>()
   const [topicIds, setTopicIds] = useState<number[]>([])
   const [toolIds, setToolIds] = useState<number[]>([])
   const [saving, setSaving] = useState(false)
@@ -53,7 +55,8 @@ export default function OnboardingPage() {
       document.getElementById('onboarding-nickname')?.focus()
       return
     }
-    if (agreeTerms && agreePrivacy && agreeLicense) setStep('topics')
+    setConsentError(undefined)
+    if (agreeAge && agreeTerms && agreePrivacy && agreeLicense) setStep('topics')
   }
 
   async function browseWithoutSignup() {
@@ -76,6 +79,14 @@ export default function OnboardingPage() {
         setStep('consent')
         // 동의 화면이 다시 그려진 뒤 오류가 난 닉네임 칸으로 포커스를 옮긴다
         requestAnimationFrame(() => document.getElementById('onboarding-nickname')?.focus())
+      } else if (error instanceof ApiError && error.fieldErrors.some((f) => f.field === 'ageConfirmed' || f.field === 'termsVersion')) {
+        // 서버가 나이 확인이나 약관 버전을 거절하면 동의 단계로 돌아가 다시 체크하게 한다
+        const age = error.fieldErrors.some((f) => f.field === 'ageConfirmed')
+        if (age) setAgreeAge(false)
+        else setAgreeTerms(false)
+        setConsentTried(true)
+        setConsentError(age ? '만 14세 이상인지 다시 확인해 주세요' : '약관이 바뀌었어요. 이용 약관을 다시 확인해 주세요')
+        setStep('consent')
       } else {
         setSaveError(error instanceof ApiError ? error.message : '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요')
       }
@@ -87,7 +98,7 @@ export default function OnboardingPage() {
   const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
   if (step === 'consent') {
-    const missing = consentTried && (!agreeTerms || !agreePrivacy || !agreeLicense)
+    const missing = consentTried && (!agreeAge || !agreeTerms || !agreePrivacy || !agreeLicense)
     return (
       <section className={styles.page}>
         <title>가입 | 써머키</title>
@@ -95,7 +106,7 @@ export default function OnboardingPage() {
           <span className="text-headline">가입</span>
         </header>
         <h1 className="text-title-2">처음 오셨네요</h1>
-        <p className={styles.description}>닉네임을 정하고 아래 세 가지에 동의하면 바로 시작할 수 있어요</p>
+        <p className={styles.description}>닉네임을 정하고 아래 항목을 확인하면 바로 시작할 수 있어요</p>
         <Input
           id="onboarding-nickname"
           label="닉네임"
@@ -107,13 +118,14 @@ export default function OnboardingPage() {
           maxLength={20}
         />
         <div className={styles.consents}>
+          <ConsentRow checked={agreeAge} onChange={setAgreeAge} label="만 14세 이상입니다" description="만 14세 미만은 가입할 수 없어요" invalid={consentTried && !agreeAge} />
           <ConsentRow checked={agreeTerms} onChange={setAgreeTerms} label="이용 약관에 동의해요" description="글과 댓글을 올릴 때 지킬 규칙이 들어 있어요" to="/guide/terms" invalid={consentTried && !agreeTerms} />
-          <ConsentRow checked={agreePrivacy} onChange={setAgreePrivacy} label="개인정보 처리방침에 동의해요" description="로그인에 쓰는 정보와 기록의 보관, 삭제를 안내해요" to="/guide/privacy" invalid={consentTried && !agreePrivacy} />
-          <ConsentRow checked={agreeLicense} onChange={setAgreeLicense} label="위키 공개 라이선스에 동의해요" description="위키 기여의 공개와 탈퇴 후 익명 처리에 관해 안내해요" to="/guide/license" invalid={consentTried && !agreeLicense} />
+          <ConsentRow checked={agreePrivacy} onChange={setAgreePrivacy} label="개인정보 처리방침을 확인했어요" description="로그인에 쓰는 정보와 기록의 보관, 삭제를 안내해요" to="/guide/privacy" invalid={consentTried && !agreePrivacy} />
+          <ConsentRow checked={agreeLicense} onChange={setAgreeLicense} label="위키 기여와 재사용에 동의해요" description="위키 기여의 공개와 써머키 밖 재사용 조건을 안내해요" to="/guide/license" invalid={consentTried && !agreeLicense} />
           {missing && (
             <p className={styles.error} role="alert">
               <TriangleAlert aria-hidden />
-              {!agreeTerms ? '이용 약관에 동의해야 가입할 수 있어요' : !agreePrivacy ? '개인정보 처리방침에 동의해야 가입할 수 있어요' : '위키 공개 라이선스에 동의해야 가입할 수 있어요'}
+              {consentError ?? (!agreeAge ? '만 14세 이상만 가입할 수 있어요' : !agreeTerms ? '이용 약관에 동의해야 가입할 수 있어요' : !agreePrivacy ? '개인정보 처리방침을 확인해야 가입할 수 있어요' : '위키 기여와 재사용에 동의해야 가입할 수 있어요')}
             </p>
           )}
         </div>
@@ -225,7 +237,7 @@ type ConsentRowProps = {
   onChange: (value: boolean) => void
   label: string
   description: string
-  to: string
+  to?: string
   invalid: boolean
 }
 
@@ -235,7 +247,7 @@ function ConsentRow({ checked, onChange, label, description, to, invalid }: Cons
       <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)} label={label} invalid={invalid} />
       <div className={styles.consentDetail}>
         <p>{description}</p>
-        <Link to={to} target="_blank" rel="noopener" aria-label={`${label.replace('에 동의해요', '')} 새 탭에서 보기`}>보기</Link>
+        {to && <Link to={to} target="_blank" rel="noopener" aria-label={`${label.replace(/(에 동의해요|을 확인했어요)$/, '')} 새 탭에서 보기`}>보기</Link>}
       </div>
     </div>
   )

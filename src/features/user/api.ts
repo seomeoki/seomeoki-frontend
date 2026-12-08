@@ -35,9 +35,12 @@ export function useRecommendedPeople() {
   return useQuery({ queryKey: ['users', 'recommended'], queryFn: () => api<Person[]>('/users/recommended') })
 }
 
-// 동의 화면을 거쳐야 부르므로 agreed는 늘 true다
+// 가입 동의 화면에서 확인한 약관 버전
+export const TERMS_VERSION = '2026-12-08'
+
+// 동의 화면을 거쳐야 부르므로 agreed와 ageConfirmed는 늘 true다
 export function saveOnboarding(input: OnboardingInput) {
-  return api<Profile>('/users/me/onboarding', { method: 'PUT', body: { ...input, agreed: true } })
+  return api<Profile>('/users/me/onboarding', { method: 'PUT', body: { ...input, agreed: true, termsVersion: TERMS_VERSION, ageConfirmed: true } })
 }
 
 export function setFollow(nickname: string, follow: boolean) {
