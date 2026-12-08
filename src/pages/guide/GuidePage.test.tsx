@@ -6,6 +6,7 @@ import { ErrorScreen } from '../error/ErrorScreen'
 import { errorKind } from '../error/errorKind'
 import { ApiError } from '../../shared/api'
 import GuidePage from './GuidePage'
+import { guideDocs } from './documents'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -18,22 +19,29 @@ describe('안내', () => {
     expect(screen.getByRole('link', { name: 'devjack050700@gmail.com' })).toHaveAttribute('href', 'mailto:devjack050700@gmail.com')
   })
 
-  it('현재 방침과 12월 3일에 공개했던 방침 사이를 오간다', async () => {
+  it('현재 약관과 이전 약관 사이를 오간다', async () => {
     mockApi(() => unauthorized())
-    renderRoutes([
+    const { router } = renderRoutes([
       { path: '/guide/previous/:doc', element: <GuidePage /> },
       { path: '/guide/:doc', element: <GuidePage /> },
-    ], '/guide/privacy')
-    await userEvent.click(await screen.findByRole('link', { name: '2026년 12월 3일 개인정보 처리방침 보기' }))
-    expect(await screen.findByRole('heading', { level: 1, name: '이전 개인정보 처리방침' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('link', { name: '현재 개인정보 처리방침 보기' }))
-    expect(await screen.findByText('2026년 12월 4일에 고침')).toBeInTheDocument()
+    ], '/guide/terms')
+    expect(await screen.findByRole('link', { name: '이전 이용약관 보기' })).toHaveAttribute('href', '/guide/previous/terms')
+    await router.navigate('/guide/previous/terms')
+    expect(await screen.findByRole('heading', { level: 1, name: '이전 약관' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: '현재 이용약관 보기' }))
+    expect(await screen.findByText('2026년 12월 8일에 고침')).toBeInTheDocument()
   })
 
-  it('공고하지 않은 개정안은 직접 주소로도 열리지 않는다', async () => {
+  it('비회원도 개정 안내와 권리침해 안내를 열고 빈칸이 보이지 않는다', async () => {
     mockApi(() => unauthorized())
     renderRoutes([{ path: '/guide/:doc', element: <GuidePage /> }], '/guide/notice')
-    expect(await screen.findByRole('heading', { name: '찾을 수 없는 페이지예요' })).toBeInTheDocument()
+    expect(await screen.findByText(/공고일은 2026년 12월 8일, 시행일은 2026년 12월 15일/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('navigation', { name: '안내 문서' }).querySelector('a[href="/guide/rights"]')!)
+    expect(await screen.findByRole('heading', { level: 1, name: '권리침해 신고와 이의제기' })).toBeInTheDocument()
+  })
+
+  it('안내 본문에 채우지 않은 대괄호 빈칸이 없다', () => {
+    for (const d of Object.values(guideDocs)) expect(d.body).not.toMatch(/\[[^\]]*\](?!\()/)
   })
 
   it('안내 문서 사이를 오간다', async () => {
@@ -41,9 +49,9 @@ describe('안내', () => {
     const { router } = renderRoutes([{ path: '/guide/:doc', element: <GuidePage /> }], '/guide/rules')
     expect(await screen.findByRole('heading', { name: '이용 규칙', level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '이용 규칙' })).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(screen.getByRole('link', { name: '위키 공개 라이선스' }))
+    await userEvent.click(screen.getByRole('link', { name: '위키 기여와 재사용' }))
     expect(router.state.location.pathname).toBe('/guide/license')
-    expect(await screen.findByText(/종류와 버전, 원문은 운영자가 확정한 뒤/)).toBeInTheDocument()
+    expect(await screen.findByText(/외부 복제, 배포, 상업적 재사용이 포괄적으로 허용되지는 않습니다/)).toBeInTheDocument()
   })
 })
 
