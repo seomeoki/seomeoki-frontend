@@ -19,6 +19,7 @@ def check_consent_links(page, origin):
                 policy.get_by_role("link", name="이전 개인정보 처리방침 보기").click()
                 expect(policy.get_by_role("heading", name="이전 개인정보 처리방침", exact=True)).to_be_visible()
                 policy.get_by_role("link", name="현재 개인정보 처리방침 보기").click()
+                expect(policy).to_have_url(origin + "/guide/privacy")
                 policy.reload()
                 expect(policy.get_by_text("2026년 12월 8일에 고침", exact=True)).to_be_visible()
         finally:
