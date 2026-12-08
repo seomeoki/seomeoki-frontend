@@ -14,7 +14,7 @@ def login(page, origin=ORIGIN, *, eligible=False, operator=False, check_consent=
     page.get_by_label("닉네임", exact=True).fill(nickname)
     if check_consent is not None:
         check_consent(page, origin)
-    for label in ("이용 약관에 동의해요", "개인정보 처리방침에 동의해요", "위키 공개 라이선스에 동의해요"):
+    for label in ("만 14세 이상입니다", "이용 약관에 동의해요", "개인정보 처리방침을 확인했어요", "위키 기여와 재사용에 동의해요"):
         page.get_by_text(label, exact=True).click()
     page.get_by_role("button", name="동의하고 시작하기").click()
     with page.expect_response(lambda r: r.url.endswith("/api/v1/users/me/onboarding") and r.request.method == "PUT") as saved:
