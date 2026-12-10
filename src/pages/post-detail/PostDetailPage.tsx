@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useNavigationType, useParams 
 import { useLoginPrompt, useMe } from '../../features/auth'
 import { boards, communityEnabled } from '../../features/community/boards'
 import { CommentSection } from '../../features/comment/CommentSection'
+import { AdSlot } from '../../shared/ads/AdSlot'
 import { deletePost, devStageLabel, difficultyLabel, postKey, postTypeLabel, usePost, type PostDetail } from '../../features/post'
 import { verifyRecipe } from '../../features/post/detail'
 import type { StaleStatus } from '../../features/post/types'
@@ -203,6 +204,8 @@ function PostView({ post }: { post: PostDetail }) {
           </div>
         </div>
       )}
+
+      {!removed && <AdSlot key={post.id} />}
 
       <CommentSection
         postId={post.id}

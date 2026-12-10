@@ -1,0 +1,19 @@
+/* 광고 자리. 위아래 단추와 떨어뜨려 잘못 누르지 않게 한다 */
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-24) 0;
+}
+
+.label {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-tertiary);
+}
+
+.area {
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
