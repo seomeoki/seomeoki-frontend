@@ -21,7 +21,7 @@ def check_consent_links(page, origin):
                 policy.get_by_role("link", name="현재 개인정보 처리방침 보기").click()
                 expect(policy).to_have_url(origin + "/guide/privacy")
                 policy.reload()
-                expect(policy.get_by_text("2026년 12월 8일에 고침", exact=True)).to_be_visible()
+                expect(policy.get_by_text("2026년 12월 10일에 고침", exact=True)).to_be_visible()
         finally:
             policy.close()
         expect(page.get_by_role("checkbox", name=checkbox, exact=True)).not_to_be_checked()
