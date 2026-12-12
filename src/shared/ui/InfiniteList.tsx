@@ -13,6 +13,8 @@ type Props<T> = {
   noun?: string
   filter?: (item: T) => boolean
   className?: string
+  // 목록 중간에 끼워 넣을 항목. after번째 항목 뒤에 한 번만 넣는다
+  insert?: { after: number; node: ReactNode }
 }
 
 // 마지막 글자에 받침이 있으면 을과 은, 없으면 를과 는을 붙인다
@@ -24,7 +26,7 @@ const objectParticle = (word: string) => (hasFinal(word) ? '을' : '를')
 const topicParticle = (word: string) => (hasFinal(word) ? '은' : '는')
 
 // 커서 목록. 아래에 닿으면 다음 쪽을 불러오고 같은 일을 하는 단추도 둔다
-export function InfiniteList<T>({ query, renderItem, empty, noun = '글', filter, className }: Props<T>) {
+export function InfiniteList<T>({ query, renderItem, empty, noun = '글', filter, className, insert }: Props<T>) {
   const { data, isPending, isError, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } = query
   const sentinel = useRef<HTMLDivElement>(null)
 
@@ -72,7 +74,11 @@ export function InfiniteList<T>({ query, renderItem, empty, noun = '글', filter
 
   return (
     <>
-      <ul className={className ? `${styles.list} ${className}` : styles.list}>{items.map(renderItem)}</ul>
+      <ul className={className ? `${styles.list} ${className}` : styles.list}>{items.map((item, i) => (
+        insert && i === insert.after - 1
+          ? [renderItem(item), <li key="inserted">{insert.node}</li>]
+          : renderItem(item)
+      ))}</ul>
       {isFetchNextPageError ? (
         <div className={styles.moreError} role="alert">
           <TriangleAlert aria-hidden />

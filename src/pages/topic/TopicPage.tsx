@@ -114,6 +114,7 @@ function TopicSpaceView({ space }: { space: TopicSpace }) {
             )}
             <PostList
               query={list}
+              withAd
               empty={
                 <p className={styles.empty}>
                   {devStage ? `${devStageLabel[devStage]} 단계에 해당하는 글이 없어요` : type ? `이 주제에 올라온 ${postTypeLabel[type]} 글이 아직 없어요` : '이 주제에 올라온 글이 아직 없어요'}

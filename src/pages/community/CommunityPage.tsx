@@ -61,7 +61,7 @@ function CommunityList() {
               aria-current={board?.slug === item.slug ? 'page' : undefined}>{item.name}</Link>
           ))}
         </nav>
-        <PostList query={list} empty={
+        <PostList query={list} withAd empty={
           <div className={styles.empty}>
             <p className="text-headline">{board ? `${board.name} 게시판에 아직 글이 없어요` : '아직 올라온 글이 없어요'}</p>
           </div>
