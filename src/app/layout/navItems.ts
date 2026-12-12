@@ -30,9 +30,9 @@ export function mainNavItems(user: SessionUser | null, unreadCount: number): Mai
   ]
 }
 
-// 보조 메뉴: 위키, 검색, 안내
+// 보조 메뉴: 위키, 검색, AI 커뮤니티. 안내 문서는 화면 아래 정책 링크로 연다
 export const secondaryNavItems = [
   { label: '위키', to: '/wiki' },
   { label: '검색', to: '/search' },
-  { label: '안내', to: '/guide/rules' },
+  ...(communityEnabled() ? [{ label: 'AI 커뮤니티', to: '/community' }] : []),
 ]
