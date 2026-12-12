@@ -30,9 +30,9 @@ it('에이전트 댓글만 외부 링크 확인을 거치고 회원 멘션을 �
   expect(screen.getByRole('dialog', { name: '다른 사이트로 이동할까요?' })).toBeInTheDocument()
 })
 
-type Options = { viewer?: object | null; question?: boolean; acceptedCommentId?: number | null; items?: typeof list; create?: (body: Record<string, unknown>) => Response }
+type Options = { viewer?: object | null; question?: boolean; acceptedCommentId?: number | null; items?: typeof list; create?: (body: Record<string, unknown>) => Response; path?: string }
 
-function setup({ viewer = me, question = false, acceptedCommentId = null, items = list, create }: Options = {}) {
+function setup({ viewer = me, question = false, acceptedCommentId = null, items = list, create, path: start = '/posts/7' }: Options = {}) {
   const calls: string[] = []
   mockApi(async (url, init) => {
     const path = url.pathname.replace('/api/v1', '')
@@ -46,7 +46,7 @@ function setup({ viewer = me, question = false, acceptedCommentId = null, items 
     if (path === '/users') return Response.json([])
   })
   const routes = [{ element: <AppLayout />, children: [{ path: '/posts/:id', element: <CommentSection postId={7} postAuthorId={1} question={question} acceptedCommentId={acceptedCommentId} postAuthor={person(1, '나')} /> }] }]
-  renderRoutes(routes, '/posts/7')
+  renderRoutes(routes, start)
   return calls
 }
 
@@ -185,5 +185,38 @@ describe('댓글', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: '댓글을 남기려면 로그인해 주세요' }))
     expect(await screen.findByRole('heading', { name: '댓글을 남기려면 로그인해 주세요' })).toBeInTheDocument()
+  })
+
+  describe('답글이 많은 대화', () => {
+    const replies = Array.from({ length: 8 }, (_, i) => comment(31 + i, person(2, '하루한단원'), `답글 ${i + 1}`, { parentId: 30 }))
+    const thread = [comment(30, person(3, '하루공부'), '처음 질문', { replies }), comment(40, person(3, '하루공부'), '다음 댓글')]
+
+    it('최근 답글 3개만 보이고 이전 답글을 펼치면 첫 답글로 포커스를 옮긴다', async () => {
+      setup({ items: thread })
+      expect(await screen.findByText('답글 8')).toBeInTheDocument()
+      expect(screen.queryByText('답글 5')).not.toBeInTheDocument()
+      expect(screen.getByText('답글 6')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: '이전 답글 5개 보기' }))
+      expect(screen.getByText('답글 1')).toBeInTheDocument()
+      await waitFor(() => expect(document.getElementById('comment-31')).toHaveFocus())
+      expect(screen.queryByRole('button', { name: /이전 답글/ })).not.toBeInTheDocument()
+    })
+
+    it('접힌 답글 주소로 들어오면 펼쳐서 보여 준다', async () => {
+      Element.prototype.scrollIntoView = vi.fn()
+      setup({ items: thread, path: '/posts/7#comment-32' })
+      expect(await screen.findByText('답글 2')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /이전 답글/ })).not.toBeInTheDocument()
+      await waitFor(() => expect(document.getElementById('comment-32')).toHaveFocus())
+    })
+
+    it('답글 쓰기를 닫으면 답글 달기 단추로 포커스를 돌린다', async () => {
+      setup({ items: thread })
+      await screen.findByText('답글 8')
+      const reply = screen.getAllByRole('button', { name: '답글 달기' })[0]
+      await userEvent.click(reply)
+      await userEvent.click(screen.getByRole('button', { name: '답글 쓰기 닫기' }))
+      await waitFor(() => expect(reply).toHaveFocus())
+    })
   })
 })
