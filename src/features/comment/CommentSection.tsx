@@ -32,6 +32,10 @@ type Props = {
 
 const flatten = (list: Comment[]): Comment[] => list.flatMap((c) => [c, ...c.replies])
 
+// 답글이 FOLD_OVER개를 넘으면 최근 SHOWN개만 보이고 나머지는 접는다
+const FOLD_OVER = 5
+const SHOWN = 3
+
 // 글 상세와 위키 문서의 댓글. 질문이면 답변으로 부르고 채택된 답변을 맨 위에 둔다
 export function CommentSection({ postId, postAuthorId, question, acceptedCommentId, postAuthor, placeholder, blockNewComments }: Props) {
   const comments = useComments(postId)
@@ -46,6 +50,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
   const [accepting, setAccepting] = useState<Comment | null>(null)
   const [reporting, setReporting] = useState<number | null>(null)
   const [pending, setPending] = useState(false)
+  const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const noun = question ? '답변' : '댓글'
   const threads = comments.data ?? []
   const all = flatten(threads)
@@ -170,7 +175,7 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
           {editing !== comment.id && (
             <div className={styles.actions}>
               {!reply && !blockNewComments && (
-                <button type="button" className={styles.textButton} onClick={() => (me ? setReplyTo(comment) : requestLogin('답글을 달려면 로그인해 주세요'))}>
+                <button type="button" className={styles.textButton} data-reply-for={comment.id} onClick={() => (me ? setReplyTo(comment) : requestLogin('답글을 달려면 로그인해 주세요'))}>
                   답글 달기
                 </button>
               )}
@@ -199,13 +204,30 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
     )
   }
 
+  function expand(comment: Comment, firstHidden: Comment) {
+    setExpanded((prev) => new Set(prev).add(comment.id))
+    requestAnimationFrame(() => document.getElementById(`comment-${firstHidden.id}`)?.focus())
+  }
+
   function renderThread(comment: Comment) {
+    const target = hash.startsWith('#comment-') ? Number(hash.slice(9)) : null
+    const folded = comment.replies.length > FOLD_OVER && !expanded.has(comment.id)
+      && !comment.replies.slice(0, -SHOWN).some((r) => r.id === target || r.id === acceptedCommentId)
+    const replies = folded ? comment.replies.slice(-SHOWN) : comment.replies
+    const hidden = comment.replies.length - replies.length
     return (
       <li key={comment.id}>
         <div id={`comment-${comment.id}`} tabIndex={-1} className={styles.anchor}>{renderItem(comment, false)}</div>
-        {comment.replies.length > 0 && (
+        {folded && (
+          <div className={styles.replies}>
+            <button type="button" className={styles.textButton} onClick={() => expand(comment, comment.replies[0])}>
+              이전 답글 {hidden}개 보기
+            </button>
+          </div>
+        )}
+        {replies.length > 0 && (
           <ul className={styles.replies}>
-            {comment.replies.map((reply) => (
+            {replies.map((reply) => (
               <li key={reply.id} id={`comment-${reply.id}`} tabIndex={-1} className={styles.anchor}>{renderItem(reply, true)}</li>
             ))}
           </ul>
@@ -219,7 +241,10 @@ export function CommentSection({ postId, postAuthorId, question, acceptedComment
               replyTo={authorView(replyTo.author).name}
               participants={participants}
               autoFocus
-              onCancel={() => setReplyTo(null)}
+              onCancel={() => {
+                setReplyTo(null)
+                requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-reply-for="${comment.id}"]`)?.focus())
+              }}
               onSubmit={async (body, confirm) => {
                 await add(body, comment.id, confirm)
                 setReplyTo(null)
