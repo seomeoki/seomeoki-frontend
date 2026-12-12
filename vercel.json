@@ -3,6 +3,14 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build && mv dist/index.html dist/app.html && mv dist/home.html dist/index.html",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "seomeoki-frontend.vercel.app" }],
+      "destination": "https://seomeoki.com/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/",
