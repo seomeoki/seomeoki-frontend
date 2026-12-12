@@ -68,9 +68,12 @@ export function AppLayout() {
           </main>
         </div>
         <footer className={styles.policyLinks} aria-label="서비스 정책">
+          <Link to="/guide/rules">이용 규칙</Link>
           <Link to="/guide/terms">이용약관</Link>
           <Link to="/guide/privacy"><strong>개인정보 처리방침</strong></Link>
+          <Link to="/guide/license">위키 기여와 재사용</Link>
           <Link to="/guide/rights">권리침해 신고</Link>
+          <Link to="/guide/contact">신고 및 문의</Link>
         </footer>
         <BottomTab user={user} unreadCount={unreadCount} onLogin={() => requestLogin()} />
         <LoginModal open={prompt !== null} reason={prompt?.reason} onClose={() => setPrompt(null)} />

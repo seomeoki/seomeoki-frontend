@@ -57,8 +57,8 @@ export function LoginPanel() {
         소셜 로그인을 시작하면 선택한 제공자의 회원 식별값을 받아 계정을 연결해요. 가입할 때 지금 적용되는 이용약관과 개인정보 처리방침, 위키 기여와 재사용 안내를 확인하고 만 14세 이상인지 확인해요.
       </p>
       <p className={styles.links}>
-        <Link to="/guide/terms">이용 약관 보기</Link>
-        <Link to="/guide/privacy">개인정보 처리방침 보기</Link>
+        <Link to="/guide/terms" target="_blank" rel="noopener">이용 약관 보기<span className="visually-hidden"> (새 탭)</span></Link>
+        <Link to="/guide/privacy" target="_blank" rel="noopener">개인정보 처리방침 보기<span className="visually-hidden"> (새 탭)</span></Link>
       </p>
     </div>
   )

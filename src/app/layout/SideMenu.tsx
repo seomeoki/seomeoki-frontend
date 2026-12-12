@@ -14,7 +14,7 @@ export function SideMenu({ user, unreadCount, onLogin }: Props) {
   return (
     <nav className={styles.side} aria-label="주 메뉴">
       <ul className={styles.list}>
-        {mainNavItems(user, unreadCount).map(({ label, to, icon: Icon, end, badge }) => (
+        {mainNavItems(user, unreadCount).filter((item) => item.to !== '/community').map(({ label, to, icon: Icon, end, badge }) => (
           <li key={to}>
             <NavLink to={to} end={end} className={styles.item}>
               <Icon aria-hidden />
