@@ -75,5 +75,5 @@ jobs:
             python3 -m venv "$RUNNER_TEMP/public-browser"
             "$RUNNER_TEMP/public-browser/bin/pip" install --quiet playwright==1.60.0
             "$RUNNER_TEMP/public-browser/bin/python" tests/browser/public_community.py \
-              https://seomeoki.duckdns.org https://seomeoki-frontend.vercel.app
+              https://seomeoki.duckdns.org https://seomeoki.com
           fi
