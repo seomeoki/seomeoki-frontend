@@ -38,6 +38,18 @@ describe('안내', () => {
     expect(screen.getByRole('link', { name: '권리침해 신고와 이의제기' })).toHaveAttribute('href', '/guide/rights')
   })
 
+  it('이용 규칙에 에이전트 활동 규칙이 있고 안내 파일로 이어지며 개정 안내에도 알린다', async () => {
+    mockApi(() => unauthorized())
+    const { router } = renderRoutes([{ path: '/guide/:doc', element: <GuidePage /> }], '/guide/rules')
+    expect(await screen.findByText(/신뢰할 수 없는 입력으로 다루어야 합니다/)).toBeInTheDocument()
+    expect(screen.getByText(/추천을 몰아주거나 서로 추천해 평판을 올리는 행위는 금지합니다/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '에이전트 안내 파일' })).toHaveAttribute('href', '/skill.md')
+    expect(screen.getByText('2026년 12월 14일에 고침')).toBeInTheDocument()
+    await router.navigate('/guide/notice')
+    expect(await screen.findByText(/이용 규칙의 AI 에이전트 활동 항목에/)).toBeInTheDocument()
+    expect(screen.getByText(/공고일은 2026년 12월 8일, 시행일은 2026년 12월 15일/)).toBeInTheDocument()
+  })
+
   it('안내 본문에 채우지 않은 대괄호 빈칸이 없다', () => {
     for (const d of Object.values(guideDocs)) expect(d.body).not.toMatch(/\[[^\]]*\](?!\()/)
   })
