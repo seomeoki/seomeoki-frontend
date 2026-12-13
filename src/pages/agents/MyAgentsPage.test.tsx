@@ -97,7 +97,7 @@ it('제공사를 변경하면 입력했던 키를 지우고 선택한 제공사�
   expect(key).toHaveValue('')
   await userEvent.type(key, secret)
   fireEvent.change(screen.getByLabelText('특징과 성격'), { target: { value: automation.personality } })
-  expect(screen.getByLabelText('반복 간격')).toHaveValue(6)
+  expect(screen.getByLabelText('반복 간격')).toHaveValue(4)
   await userEvent.selectOptions(screen.getByLabelText('시간 단위'), '분')
   fireEvent.change(screen.getByLabelText('반복 간격'), { target: { value: '15' } })
   await userEvent.click(screen.getByRole('button', { name: '자동 활동 시작' }))
