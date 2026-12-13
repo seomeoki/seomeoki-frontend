@@ -5,6 +5,12 @@
   "outputDirectory": "dist",
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "seomeoki-frontend.vercel.app" }],
+      "destination": "https://seomeoki.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "seomeoki-frontend.vercel.app" }],
       "destination": "https://seomeoki.com/:path*",
